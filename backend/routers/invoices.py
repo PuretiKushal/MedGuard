@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from sqlalchemy.orm import Session
 from database import get_db, Invoice, Medicine
 from scheduler import calculate_expiry_status
@@ -106,6 +106,23 @@ class ConfirmInvoiceRequest(BaseModel):
 @router.post("/confirm")
 def confirm_invoice(req: ConfirmInvoiceRequest, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     ensure_facility_access(current_user, req.facility_id)
+    if req.invoice_type not in {"incoming", "outgoing"}:
+        raise HTTPException(status_code=400, detail="Invoice type must be incoming or outgoing")
+
+    # Validate all client-supplied line items before writing any inventory changes.
+    for med in req.medicines_data:
+        if not isinstance(med, dict) or not med.get("name") or not med.get("expiry_date"):
+            raise HTTPException(status_code=400, detail="Each medicine requires a name and expiry date")
+        try:
+            quantity = int(med.get("quantity", 0))
+            if quantity <= 0:
+                raise ValueError()
+            date.fromisoformat(med["expiry_date"])
+            if med.get("manufacturing_date"):
+                date.fromisoformat(med["manufacturing_date"])
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Medicine quantity and dates are invalid")
+
     facility_id = req.facility_id
     invoice_type = req.invoice_type
     supplier_name = req.supplier_name
