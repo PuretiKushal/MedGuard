@@ -135,8 +135,8 @@ async def upload_proof_document(facility_id: int, file: UploadFile = File(...), 
     # Verify file signatures; the multipart Content-Type alone is client-controlled.
     valid_signature = (
         (file.content_type == "application/pdf" and content.startswith(b"%PDF-")) or
-        (file.content_type == "image/jpeg" and content.startswith(b"\\xff\\xd8\\xff")) or
-        (file.content_type == "image/png" and content.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+        (file.content_type == "image/jpeg" and content.startswith(b"\xff\xd8\xff")) or
+        (file.content_type == "image/png" and content.startswith(b"\x89PNG\r\n\x1a\n"))
     )
     if not valid_signature:
         raise HTTPException(status_code=400, detail="File content does not match its declared type.")
