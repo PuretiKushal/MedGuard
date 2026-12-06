@@ -7,7 +7,7 @@ from security import hash_password
 from routers.auth import get_current_user, ensure_facility_access
 import hmac
 import os
-import shutil
+import uuid
 
 router = APIRouter()
 
@@ -119,10 +119,24 @@ async def upload_proof_document(facility_id: int, file: UploadFile = File(...), 
     if not facility:
         raise HTTPException(status_code=404, detail="Facility not found")
 
+    allowed_types = {
+        "application/pdf": ".pdf",
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+    }
+    extension = allowed_types.get(file.content_type)
+    if not extension:
+        raise HTTPException(status_code=400, detail="Only PDF, JPEG, and PNG documents are allowed.")
+
+    content = await file.read(5 * 1024 * 1024 + 1)
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File must be 5 MB or smaller.")
+
+    # Use a generated name; never trust the client-supplied filename for a filesystem path.
     os.makedirs("uploads/proofs", exist_ok=True)
-    file_path = f"uploads/proofs/facility_{facility_id}_{file.filename}"
-    with open(file_path, "wb") as f:
-        shutil.copyfileobj(file.file, f)
+    file_path = f"uploads/proofs/facility_{facility_id}_{uuid.uuid4().hex}{extension}"
+    with open(file_path, "wb") as output:
+        output.write(content)
 
     facility.proof_document_path = file_path
     db.commit()
