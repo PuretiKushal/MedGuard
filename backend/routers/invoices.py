@@ -120,12 +120,15 @@ def confirm_invoice(req: ConfirmInvoiceRequest, db: Session = Depends(get_db), c
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 200:
             raise HTTPException(status_code=400, detail="Each medicine requires a valid name")
         try:
-            quantity = int(med.get("quantity", 0))
+            raw_quantity = med.get("quantity", 0)
+            if isinstance(raw_quantity, bool) or not isinstance(raw_quantity, int):
+                raise ValueError()
+            quantity = raw_quantity
             expiry_date = date.fromisoformat(med["expiry_date"])
             manufacturing_date = date.fromisoformat(med["manufacturing_date"]) if med.get("manufacturing_date") else None
             if quantity <= 0 or quantity > 10000000:
                 raise ValueError()
-            if manufacturing_date and manufacturing_date > expiry_date:
+            if manufacturing_date and (manufacturing_date > expiry_date or manufacturing_date > date.today()):
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
             raise HTTPException(status_code=400, detail="Medicine quantity and dates are invalid")
@@ -149,8 +152,8 @@ def confirm_invoice(req: ConfirmInvoiceRequest, db: Session = Depends(get_db), c
                 Medicine.name == name,
                 Medicine.is_active == True,
                 Medicine.quantity > 0,
-                Medicine.expiry_status != "expired",
-            ).order_by(Medicine.expiry_date.asc()).all()
+                Medicine.expiry_date >= date.today(),
+            ).order_by(Medicine.expiry_date.asc(), Medicine.id.asc()).with_for_update().all()
             if sum(batch.quantity for batch in batches) < quantity:
                 raise HTTPException(status_code=409, detail=f"Insufficient non-expired stock for {name}")
 
@@ -169,12 +172,19 @@ def confirm_invoice(req: ConfirmInvoiceRequest, db: Session = Depends(get_db), c
             if req.invoice_type == "incoming":
                 status, days = calculate_expiry_status(med["expiry_date"])
                 batch_number = med.get("batch_number") or ""
-                existing = db.query(Medicine).filter(
-                    Medicine.facility_id == req.facility_id,
-                    Medicine.name == med["name"],
-                    Medicine.batch_number == batch_number,
-                    Medicine.is_active == True,
-                ).first()
+                existing = None
+                if batch_number:
+                    existing = db.query(Medicine).filter(
+                        Medicine.facility_id == req.facility_id,
+                        Medicine.name == med["name"],
+                        Medicine.batch_number == batch_number,
+                        Medicine.is_active == True,
+                    ).with_for_update().first()
+                    if existing and (
+                        existing.expiry_date != med["expiry_date"] or
+                        existing.manufacturing_date != med["manufacturing_date"]
+                    ):
+                        raise HTTPException(status_code=409, detail=f"Batch details conflict for {med['name']}.")
                 if existing:
                     existing.quantity += med["quantity"]
                 else:
@@ -198,8 +208,8 @@ def confirm_invoice(req: ConfirmInvoiceRequest, db: Session = Depends(get_db), c
                     Medicine.name == med["name"],
                     Medicine.is_active == True,
                     Medicine.quantity > 0,
-                    Medicine.expiry_status != "expired",
-                ).order_by(Medicine.expiry_date.asc()).all()
+                    Medicine.expiry_date >= date.today(),
+                ).order_by(Medicine.expiry_date.asc(), Medicine.id.asc()).with_for_update().all()
                 for batch in batches:
                     deduction = min(batch.quantity, remaining)
                     batch.quantity -= deduction
