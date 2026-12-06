@@ -108,64 +108,109 @@ def confirm_invoice(req: ConfirmInvoiceRequest, db: Session = Depends(get_db), c
     ensure_facility_access(current_user, req.facility_id)
     if req.invoice_type not in {"incoming", "outgoing"}:
         raise HTTPException(status_code=400, detail="Invoice type must be incoming or outgoing")
+    if not req.medicines_data or len(req.medicines_data) > 200:
+        raise HTTPException(status_code=400, detail="Invoice must contain between 1 and 200 medicine items")
 
-    # Validate all client-supplied line items before writing any inventory changes.
+    # Validate every line before changing inventory.
+    normalized = []
     for med in req.medicines_data:
-        if not isinstance(med, dict) or not med.get("name") or not med.get("expiry_date"):
-            raise HTTPException(status_code=400, detail="Each medicine requires a name and expiry date")
+        if not isinstance(med, dict):
+            raise HTTPException(status_code=400, detail="Invalid medicine line item")
+        name = med.get("name")
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 200:
+            raise HTTPException(status_code=400, detail="Each medicine requires a valid name")
         try:
             quantity = int(med.get("quantity", 0))
-            if quantity <= 0:
+            expiry_date = date.fromisoformat(med["expiry_date"])
+            manufacturing_date = date.fromisoformat(med["manufacturing_date"]) if med.get("manufacturing_date") else None
+            if quantity <= 0 or quantity > 10000000:
                 raise ValueError()
-            med["quantity"] = quantity
-            date.fromisoformat(med["expiry_date"])
-            if med.get("manufacturing_date"):
-                date.fromisoformat(med["manufacturing_date"])
-        except (TypeError, ValueError):
+            if manufacturing_date and manufacturing_date > expiry_date:
+                raise ValueError()
+        except (KeyError, TypeError, ValueError):
             raise HTTPException(status_code=400, detail="Medicine quantity and dates are invalid")
 
-    facility_id = req.facility_id
-    invoice_type = req.invoice_type
-    supplier_name = req.supplier_name
-    medicines_data = req.medicines_data
-    invoice = Invoice(facility_id=facility_id, invoice_type=invoice_type, supplier_name=supplier_name, invoice_date=date.today(), processed=True)
+        normalized.append({
+            **med,
+            "name": name.strip(),
+            "quantity": quantity,
+            "expiry_date": expiry_date,
+            "manufacturing_date": manufacturing_date,
+        })
+
+    # For outgoing invoices, ensure the facility has enough stock before any deduction.
+    if req.invoice_type == "outgoing":
+        requested = {}
+        for med in normalized:
+            requested[med["name"]] = requested.get(med["name"], 0) + med["quantity"]
+        for name, quantity in requested.items():
+            batches = db.query(Medicine).filter(
+                Medicine.facility_id == req.facility_id,
+                Medicine.name == name,
+                Medicine.is_active == True,
+                Medicine.quantity > 0,
+                Medicine.expiry_status != "expired",
+            ).order_by(Medicine.expiry_date.asc()).all()
+            if sum(batch.quantity for batch in batches) < quantity:
+                raise HTTPException(status_code=409, detail=f"Insufficient non-expired stock for {name}")
+
+    invoice = Invoice(
+        facility_id=req.facility_id,
+        invoice_type=req.invoice_type,
+        supplier_name=req.supplier_name,
+        invoice_date=date.today(),
+        processed=True,
+    )
     db.add(invoice)
-    db.flush()
 
     saved = []
-    for med in medicines_data:
-        try:
-            exp_date = date.fromisoformat(med["expiry_date"])
-            status, days = calculate_expiry_status(exp_date)
-            mfg = date.fromisoformat(med["manufacturing_date"]) if med.get("manufacturing_date") else None
-
-            if invoice_type == "incoming":
+    try:
+        for med in normalized:
+            if req.invoice_type == "incoming":
+                status, days = calculate_expiry_status(med["expiry_date"])
+                batch_number = med.get("batch_number") or ""
                 existing = db.query(Medicine).filter(
-                    Medicine.facility_id == facility_id, Medicine.name == med["name"],
-                    Medicine.batch_number == med.get("batch_number", ""), Medicine.is_active == True
+                    Medicine.facility_id == req.facility_id,
+                    Medicine.name == med["name"],
+                    Medicine.batch_number == batch_number,
+                    Medicine.is_active == True,
                 ).first()
                 if existing:
-                    existing.quantity += med.get("quantity", 0)
+                    existing.quantity += med["quantity"]
                 else:
-                    disposal = "pending_disposal" if status == "expired" else "active"
-                    new_med = Medicine(
-                        facility_id=facility_id, name=med["name"],
+                    db.add(Medicine(
+                        facility_id=req.facility_id,
+                        name=med["name"],
                         generic_name=med.get("ai_suggested_generic") or med.get("generic_name"),
-                        batch_number=med.get("batch_number", ""), supplier=supplier_name or med.get("supplier", ""),
-                        quantity=med.get("quantity", 0), expiry_date=exp_date, manufacturing_date=mfg,
-                        expiry_status=status, days_remaining=days, disposal_status=disposal
-                    )
-                    db.add(new_med)
+                        batch_number=batch_number,
+                        supplier=req.supplier_name or med.get("supplier", ""),
+                        quantity=med["quantity"],
+                        expiry_date=med["expiry_date"],
+                        manufacturing_date=med["manufacturing_date"],
+                        expiry_status=status,
+                        days_remaining=days,
+                        disposal_status="pending_disposal" if status == "expired" else "active",
+                    ))
             else:
-                existing = db.query(Medicine).filter(
-                    Medicine.facility_id == facility_id, Medicine.name == med["name"], Medicine.is_active == True
-                ).order_by(Medicine.expiry_date.asc()).first()
-                if existing:
-                    existing.quantity = max(0, existing.quantity - med.get("quantity", 0))
+                remaining = med["quantity"]
+                batches = db.query(Medicine).filter(
+                    Medicine.facility_id == req.facility_id,
+                    Medicine.name == med["name"],
+                    Medicine.is_active == True,
+                    Medicine.quantity > 0,
+                    Medicine.expiry_status != "expired",
+                ).order_by(Medicine.expiry_date.asc()).all()
+                for batch in batches:
+                    deduction = min(batch.quantity, remaining)
+                    batch.quantity -= deduction
+                    remaining -= deduction
+                    if remaining == 0:
+                        break
             saved.append(med["name"])
-        except Exception as e:
-            print(f"Error saving {med.get('name')}: {e}")
-            continue
 
-    db.commit()
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
     return {"message": f"{len(saved)} medicines processed", "medicines": saved}
