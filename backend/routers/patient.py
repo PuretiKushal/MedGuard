@@ -32,6 +32,28 @@ def stock_health_score(med: Medicine, distance_km: float) -> float:
     distance_score = max(0, (20 - distance_km) / 20) * 30
     return qty_score + days_score + distance_score
 
+@router.get("/facility/{facility_id}/medicines")
+def get_public_facility_medicines(facility_id: int, db: Session = Depends(get_db)):
+    """Expose only patient-facing stock fields, not internal batch or supplier records."""
+    medicines = db.query(Medicine).filter(
+        Medicine.facility_id == facility_id,
+        Medicine.is_active == True,
+        Medicine.quantity > 0,
+        Medicine.expiry_status != ExpiryStatus.expired
+    ).order_by(Medicine.expiry_date.asc()).all()
+    return [
+        {
+            "id": med.id,
+            "name": med.name,
+            "generic_name": med.generic_name,
+            "quantity": med.quantity,
+            "mrp": med.mrp,
+            "expiry_date": str(med.expiry_date),
+            "expiry_status": med.expiry_status,
+        }
+        for med in medicines
+    ]
+
 @router.get("/search")
 def search_medicine(
     name: str = Query(...), lat: float = Query(...), lng: float = Query(...),
