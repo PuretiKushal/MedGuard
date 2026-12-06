@@ -3,15 +3,12 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from database import get_db, Facility, User
 from ai_services import screen_facility_registration
-import hashlib
+from security import hash_password
 import hmac
 import os
 import shutil
 
 router = APIRouter()
-
-def hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode()).hexdigest()
 
 @router.get("/")
 def get_all_facilities(db: Session = Depends(get_db)):
