@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAlerts, triggerAlerts, getComplianceReport } from "../../utils/api";
+import { getAlerts, getComplianceReport } from "../../utils/api";
 import { useAuth } from "../../hooks/useAuth";
 import StampBadge from "../../components/StampBadge";
 
@@ -19,24 +19,17 @@ export default function Alerts() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [triggering, setTriggering] = useState(false);
-  const [triggered, setTriggered] = useState(false);
 
   useEffect(() => {
     if (user?.facility_id) getAlerts(user.facility_id).then((r) => setData(r.data)).finally(() => setLoading(false));
   }, [user]);
-
-  const handleTrigger = async () => {
-    setTriggering(true);
-    try { await triggerAlerts(); setTriggered(true); setTimeout(() => setTriggered(false), 4000); }
-    finally { setTriggering(false); }
-  };
 
   const handleDownloadPDF = async () => {
     const res = await getComplianceReport(user.facility_id);
     const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
     const a = document.createElement("a");
     a.href = url; a.download = `compliance_report_facility_${user.facility_id}.pdf`; a.click();
+    URL.revokeObjectURL(url);
   };
 
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -51,13 +44,8 @@ export default function Alerts() {
           <h1 className="font-serif font-semibold text-2xl text-ink">Daily alert report</h1>
           <div className="text-xs font-mono text-ink-faded mt-1">{today}</div>
         </div>
-        <div className="flex gap-2.5">
-          <button onClick={handleTrigger} disabled={triggering} className="btn-outline text-xs">{triggering ? "Sending..." : "Send WhatsApp + email"}</button>
-          <button onClick={handleDownloadPDF} className="btn-fill text-xs">↓ Compliance PDF</button>
-        </div>
+        <button onClick={handleDownloadPDF} className="btn-fill text-xs">↓ Compliance PDF</button>
       </div>
-
-      {triggered && <div className="mb-5 px-4 py-3 bg-green-light border border-green/20 rounded-lg text-green text-xs font-mono">✓ Alert sent via WhatsApp and email.</div>}
 
       <div className="grid grid-cols-3 gap-3.5 mb-6">
         <div className="kpi-card kpi-critical"><div className="label mb-2">Critical</div><div className="font-serif font-semibold text-3xl text-red">{data?.critical?.length ?? 0}</div></div>
