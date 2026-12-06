@@ -42,6 +42,7 @@ def med_to_dict(m):
 
 @router.get("/facility/{facility_id}")
 def get_medicines_by_facility(facility_id: int, status: Optional[str] = None, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, facility_id)
     query = db.query(Medicine).filter(Medicine.facility_id == facility_id, Medicine.is_active == True)
     if status and status != "all":
         query = query.filter(Medicine.expiry_status == status)
@@ -50,6 +51,7 @@ def get_medicines_by_facility(facility_id: int, status: Optional[str] = None, db
 
 @router.post("/")
 def add_medicine(med: MedicineCreate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, med.facility_id)
     status, days = calculate_expiry_status(med.expiry_date)
     disposal = "pending_disposal" if status == ExpiryStatus.expired else "active"
     new_med = Medicine(**med.model_dump(), expiry_status=status, days_remaining=days, disposal_status=disposal)
@@ -76,6 +78,7 @@ def deduct_stock(medicine_id: int, req: DeductRequest, db: Session = Depends(get
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
+    ensure_facility_access(current_user, med.facility_id)
     if req.deduct_quantity > med.quantity:
         raise HTTPException(status_code=400, detail=f"Cannot deduct {req.deduct_quantity} — only {med.quantity} in stock")
     if req.deduct_quantity <= 0:
@@ -92,6 +95,7 @@ def mark_disposed(medicine_id: int, req: DisposeRequest, db: Session = Depends(g
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
+    ensure_facility_access(current_user, med.facility_id)
     if med.expiry_status != ExpiryStatus.expired:
         raise HTTPException(status_code=400, detail="Only expired medicines can be marked as disposed")
     med.disposal_status = "disposed"
@@ -103,9 +107,11 @@ def mark_disposed(medicine_id: int, req: DisposeRequest, db: Session = Depends(g
 @router.delete("/{medicine_id}")
 def delete_medicine(medicine_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
-    if med:
-        med.is_active = False
-        db.commit()
+    if not med:
+        raise HTTPException(status_code=404, detail="Medicine not found")
+    ensure_facility_access(current_user, med.facility_id)
+    med.is_active = False
+    db.commit()
     return {"message": "Removed from inventory"}
 
 @router.get("/redistribution/suggestions")
