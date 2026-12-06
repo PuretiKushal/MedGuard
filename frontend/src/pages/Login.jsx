@@ -62,26 +62,16 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-mono text-ink-faded uppercase tracking-wider mb-1.5">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@kgh.in" className="input-field" required />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@facility.org" className="input-field" required />
             </div>
             <div>
               <label className="block text-xs font-mono text-ink-faded uppercase tracking-wider mb-1.5">Password</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="input-field" required />
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" className="input-field" required />
             </div>
             {error && <div className="text-red text-xs font-mono bg-red-light border border-red/20 rounded-lg px-3 py-2">{error}</div>}
             <button type="submit" className="btn-fill w-full justify-center mt-2" disabled={loading}>{loading ? "Signing in..." : "Sign in →"}</button>
           </form>
 
-          <div className="mt-8 pt-6 border-t border-line">
-            <div className="text-xs text-ink-faded font-mono mb-3">Demo credentials</div>
-            <div className="space-y-1.5">
-              {[["KGH", "admin@kgh.in", "kgh@2024"], ["VIMSAR", "admin@vimsar.in", "vimsar@2024"], ["Apollo", "admin@apollo.in", "apollo@2024"]].map(([name, e, p]) => (
-                <button key={name} onClick={() => { setEmail(e); setPassword(p); }} className="w-full text-left px-3 py-2 rounded-md bg-paper border border-line hover:border-green/40 transition-colors">
-                  <span className="text-xs font-mono text-ink">{name}</span><span className="text-xs font-mono text-ink-faded ml-2">{e}</span>
-                </button>
-              ))}
-            </div>
-          </div>
           <div className="mt-5 flex justify-between text-xs font-mono">
             <Link to="/search" className="text-ink-faded hover:text-green transition-colors">→ Patient portal</Link>
             <Link to="/register" className="text-ink-faded hover:text-green transition-colors">Register facility →</Link>
