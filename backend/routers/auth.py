@@ -8,7 +8,19 @@ import os
 from datetime import datetime, timedelta
 
 router = APIRouter()
-SECRET_KEY = os.getenv("SECRET_KEY", "medguard_secret")
+def get_secret_key() -> str:
+    secret_key = os.getenv("SECRET_KEY")
+    if not secret_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Authentication is not configured. Set the SECRET_KEY environment variable."
+        )
+    if len(secret_key) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="SECRET_KEY must contain at least 32 characters."
+        )
+    return secret_key
 
 def create_token(user_id: int, facility_id: int) -> str:
     payload = {
@@ -16,7 +28,7 @@ def create_token(user_id: int, facility_id: int) -> str:
         "facility_id": facility_id,
         "exp": datetime.utcnow() + timedelta(days=7)
     }
-    return jwt.encode(payload, SECRET_KEY, algorithm="HS256")
+    return jwt.encode(payload, get_secret_key(), algorithm="HS256")
 
 class LoginRequest(BaseModel):
     email: str
