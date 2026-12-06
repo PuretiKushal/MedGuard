@@ -65,6 +65,6 @@ export const scanPrescription = (formData, lat, lng) =>
 export const registerNotification = (medicine_name, whatsapp_number) =>
   api.post("/api/patient/notify-me", { medicine_name, whatsapp_number });
 export const getTopSearches = () => api.get("/api/patient/top-searches");
-export const getFacilityMedicines = (facilityId) => api.get(`/api/medicines/facility/${facilityId}`);
+export const getFacilityMedicines = (facilityId) => api.get(`/api/patient/facility/${facilityId}/medicines`);
 
 export default api;
