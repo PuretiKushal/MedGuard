@@ -44,7 +44,7 @@ def screen_facility_registration(name: str, address: str, area: str, phone: str,
         }
 
     if not client:
-        return {"status": "verified", "reason": None}
+        return {"status": "pending_review", "reason": "Automated screening is unavailable. Manual verification is required."}
 
     try:
         existing_names_str = ", ".join(existing_facility_names[:50]) if existing_facility_names else "none"
@@ -79,8 +79,8 @@ Flag as pending_review if: the name looks like test/junk data (e.g. "asdf", "tes
             status = "verified"
         return {"status": status, "reason": parsed.get("reason")}
     except Exception as e:
-        print(f"AI screening error (defaulting to verified): {e}")
-        return {"status": "verified", "reason": None}
+        print(f"AI screening error (requiring manual review): {e}")
+        return {"status": "pending_review", "reason": "Automated screening could not be completed. Manual verification is required."}
 
 
 def normalize_medicine_name(raw_name: str, known_generics: dict) -> dict:
