@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
 from database import get_db, Facility, User
 from ai_services import screen_facility_registration
 import hashlib
