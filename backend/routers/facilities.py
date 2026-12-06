@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header
+from fastapi.responses import FileResponse
+import mimetypes
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from database import get_db, Facility, User, FacilityType
@@ -175,6 +177,26 @@ def get_pending_facilities(
         }
         for f in facilities
     ]
+
+@router.get("/admin/{facility_id}/proof")
+def download_facility_proof(
+    facility_id: int,
+    admin_key: str = Header(..., alias="X-Admin-Key"),
+    db: Session = Depends(get_db)
+):
+    check_admin_key(admin_key)
+    facility = db.query(Facility).filter(Facility.id == facility_id).first()
+    if not facility or not facility.proof_document_path:
+        raise HTTPException(status_code=404, detail="Proof document not found")
+
+    proof_dir = os.path.realpath(os.path.join("uploads", "proofs"))
+    file_path = os.path.realpath(facility.proof_document_path)
+    if os.path.commonpath([proof_dir, file_path]) != proof_dir or not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail="Proof document is unavailable")
+
+    media_type = mimetypes.guess_type(file_path)[0] or "application/octet-stream"
+    return FileResponse(file_path, media_type=media_type, filename=os.path.basename(file_path))
+
 
 @router.post("/admin/{facility_id}/verify")
 def verify_facility(
