@@ -25,6 +25,11 @@ export const getPendingFacilities = (adminKey) =>
   api.get("/api/facilities/admin/pending-review", {
     headers: { "X-Admin-Key": adminKey },
   });
+export const getFacilityProof = (facilityId, adminKey) =>
+  api.get(`/api/facilities/admin/${facilityId}/proof`, {
+    responseType: "blob",
+    headers: { "X-Admin-Key": adminKey },
+  });
 export const verifyFacility = (facilityId, adminKey) =>
   api.post(`/api/facilities/admin/${facilityId}/verify`, null, {
     headers: { "X-Admin-Key": adminKey },
