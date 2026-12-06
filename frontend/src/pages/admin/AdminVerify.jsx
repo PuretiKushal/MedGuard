@@ -13,15 +13,19 @@ export default function AdminVerify() {
       const res = await getPendingFacilities(adminKey);
       setFacilities(res.data);
     } catch {
-      setError("Invalid admin key.");
+      setError("Unable to load pending facilities. Check the admin key and server configuration.");
     } finally {
       setLoading(false);
     }
   };
 
   const handleVerify = async (id) => {
-    await verifyFacility(id, adminKey);
-    setFacilities((prev) => prev.filter((f) => f.id !== id));
+    try {
+      await verifyFacility(id, adminKey);
+      setFacilities((prev) => prev.filter((f) => f.id !== id));
+    } catch {
+      setError("Unable to verify this facility. Please check the admin key and try again.");
+    }
   };
 
   return (
@@ -31,8 +35,8 @@ export default function AdminVerify() {
         <p className="text-sm text-ink-faded mb-6">Review facilities flagged by the AI screening system.</p>
 
         <div className="flex gap-2 mb-8">
-          <input type="password" value={adminKey} onChange={(e) => setAdminKey(e.target.value)} placeholder="Admin key" className="input-field flex-1" />
-          <button onClick={loadPending} disabled={loading} className="btn-fill">{loading ? "..." : "Load"}</button>
+          <input type="password" value={adminKey} onChange={(e) => setAdminKey(e.target.value)} placeholder="Admin key" className="input-field flex-1" autoComplete="off" />
+          <button onClick={loadPending} disabled={loading || !adminKey} className="btn-fill">{loading ? "..." : "Load"}</button>
         </div>
 
         {error && <div className="text-red text-sm font-mono mb-4">{error}</div>}
