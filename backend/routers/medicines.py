@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from database import get_db, Medicine, ExpiryStatus
 from scheduler import calculate_expiry_status
 from datetime import date, datetime
@@ -17,7 +17,7 @@ class MedicineCreate(BaseModel):
     category: Optional[str] = None
     batch_number: Optional[str] = None
     supplier: Optional[str] = None
-    quantity: int
+    quantity: int = Field(ge=0)
     unit: Optional[str] = "tablets"
     mrp: Optional[float] = None
     manufacturing_date: Optional[date] = None
@@ -61,7 +61,7 @@ def add_medicine(med: MedicineCreate, db: Session = Depends(get_db), current_use
     return med_to_dict(new_med)
 
 @router.put("/{medicine_id}/quantity")
-def update_quantity(medicine_id: int, quantity: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+def update_quantity(medicine_id: int, quantity: int = Query(ge=0), db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
@@ -73,7 +73,7 @@ def update_quantity(medicine_id: int, quantity: int, db: Session = Depends(get_d
     return {"message": "Updated", "quantity": quantity}
 
 class DeductRequest(BaseModel):
-    deduct_quantity: int
+    deduct_quantity: int = Field(gt=0)
 
 @router.put("/{medicine_id}/deduct")
 def deduct_stock(medicine_id: int, req: DeductRequest, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
