@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
-from database import get_db, Facility, User
+from database import get_db, Facility, User, FacilityType
 from ai_services import screen_facility_registration
 from security import hash_password
 from routers.auth import get_current_user, ensure_facility_access
@@ -57,18 +57,18 @@ def get_facility_stats(facility_id: int, db: Session = Depends(get_db), current_
     }
 
 class RegisterFacilityRequest(BaseModel):
-    name: str
-    facility_type: str
-    address: str
-    area: str
-    latitude: float
-    longitude: float
-    phone: str
-    email: str
-    admin_whatsapp: str
+    name: str = Field(min_length=2, max_length=200)
+    facility_type: FacilityType
+    address: str = Field(min_length=5, max_length=500)
+    area: str = Field(min_length=2, max_length=100)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    phone: str = Field(min_length=7, max_length=20)
+    email: str = Field(min_length=5, max_length=100)
+    admin_whatsapp: str = Field(min_length=7, max_length=20)
     is_free_medicines: bool = False
-    admin_name: str
-    admin_email: str
+    admin_name: str = Field(min_length=2, max_length=100)
+    admin_email: str = Field(min_length=5, max_length=100)
     admin_password: str = Field(min_length=12, max_length=128)
 
 @router.post("/register")
