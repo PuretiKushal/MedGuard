@@ -80,7 +80,12 @@ Flag as pending_review if: the name looks like test/junk data (e.g. "asdf", "tes
                 "status": "pending_review",
                 "reason": "Automated screening returned an invalid result. Manual verification is required."
             }
-        return {"status": status, "reason": parsed.get("reason")}
+        if status == "pending_review":
+            return {"status": "pending_review", "reason": parsed.get("reason") or "Automated screening flagged this registration. Manual verification is required."}
+        return {
+            "status": "pending_review",
+            "reason": "Automated plausibility screening passed. Manual proof review is required before the facility can be marked verified."
+        }
     except Exception as e:
         print(f"AI screening error (requiring manual review): {e}")
         return {"status": "pending_review", "reason": "Automated screening could not be completed. Manual verification is required."}
