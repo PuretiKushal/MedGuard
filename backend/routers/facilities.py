@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from database import get_db, Facility, User
 from ai_services import screen_facility_registration
 from security import hash_password
+from routers.auth import get_current_user, ensure_facility_access
 import hmac
 import os
 import shutil
@@ -39,7 +40,8 @@ def get_facility(facility_id: int, db: Session = Depends(get_db)):
     }
 
 @router.get("/{facility_id}/stats")
-def get_facility_stats(facility_id: int, db: Session = Depends(get_db)):
+def get_facility_stats(facility_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, facility_id)
     from database import Medicine, ExpiryStatus
     meds = db.query(Medicine).filter(
         Medicine.facility_id == facility_id, Medicine.is_active == True
@@ -111,7 +113,8 @@ def register_facility(req: RegisterFacilityRequest, db: Session = Depends(get_db
     }
 
 @router.post("/{facility_id}/upload-proof")
-async def upload_proof_document(facility_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def upload_proof_document(facility_id: int, file: UploadFile = File(...), db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, facility_id)
     facility = db.query(Facility).filter(Facility.id == facility_id).first()
     if not facility:
         raise HTTPException(status_code=404, detail="Facility not found")
