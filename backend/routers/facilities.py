@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from database import get_db, Facility, User
 from ai_services import screen_facility_registration
 from security import hash_password
@@ -70,7 +70,7 @@ class RegisterFacilityRequest(BaseModel):
     is_free_medicines: bool = False
     admin_name: str
     admin_email: str
-    admin_password: str
+    admin_password: str = Field(min_length=12, max_length=128)
 
 @router.post("/register")
 def register_facility(req: RegisterFacilityRequest, db: Session = Depends(get_db)):
@@ -155,8 +155,8 @@ async def upload_proof_document(facility_id: int, file: UploadFile = File(...), 
 ADMIN_KEY = os.getenv("ADMIN_SECRET_KEY")
 
 def check_admin_key(admin_key: str):
-    if not ADMIN_KEY:
-        raise HTTPException(status_code=503, detail="Admin verification is not configured.")
+    if not ADMIN_KEY or len(ADMIN_KEY) < 32:
+        raise HTTPException(status_code=503, detail="Admin verification is not configured with a sufficiently strong key.")
     if not hmac.compare_digest(admin_key, ADMIN_KEY):
         raise HTTPException(status_code=403, detail="Invalid admin key")
 
