@@ -66,6 +66,8 @@ def update_quantity(medicine_id: int, quantity: int, db: Session = Depends(get_d
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
     ensure_facility_access(current_user, med.facility_id)
+    if quantity < 0:
+        raise HTTPException(status_code=400, detail="Quantity cannot be negative")
     med.quantity = quantity
     db.commit()
     return {"message": "Updated", "quantity": quantity}
@@ -116,13 +118,15 @@ def delete_medicine(medicine_id: int, db: Session = Depends(get_db), current_use
 
 @router.get("/redistribution/suggestions")
 def get_redistribution_suggestions(db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    # Only show cross-facility suggestions that involve the caller's own facility.
     critical_meds = db.query(Medicine).filter(
+        Medicine.facility_id == current_user.facility_id,
         Medicine.expiry_status == ExpiryStatus.critical, Medicine.quantity > 50, Medicine.is_active == True
     ).all()
     suggestions = []
     for med in critical_meds:
         shortage = db.query(Medicine).filter(
-            Medicine.name == med.name, Medicine.facility_id != med.facility_id,
+            Medicine.name == med.name, Medicine.facility_id != current_user.facility_id,
             Medicine.quantity < 20, Medicine.is_active == True
         ).first()
         if shortage:
@@ -140,7 +144,10 @@ def get_redistribution_suggestions(db: Session = Depends(get_db), current_user =
 @router.get("/stockout/predictions")
 def get_stockout_predictions(db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     predictions = []
-    medicines = db.query(Medicine).filter(Medicine.is_active == True, Medicine.quantity > 0).all()
+    medicines = db.query(Medicine).filter(
+        Medicine.facility_id == current_user.facility_id,
+        Medicine.is_active == True, Medicine.quantity > 0
+    ).all()
     for med in medicines:
         if med.quantity < 30:
             predictions.append({
@@ -156,7 +163,10 @@ def get_supplier_scores(db: Session = Depends(get_db), current_user = Depends(ge
     results = db.query(
         Medicine.supplier, sqlfunc.avg(Medicine.days_remaining).label("avg_days"),
         sqlfunc.count(Medicine.id).label("total_batches")
-    ).filter(Medicine.supplier != None, Medicine.is_active == True).group_by(Medicine.supplier).all()
+    ).filter(
+        Medicine.facility_id == current_user.facility_id,
+        Medicine.supplier != None, Medicine.is_active == True
+    ).group_by(Medicine.supplier).all()
     scores = []
     for r in results:
         flag = r.avg_days < 120
