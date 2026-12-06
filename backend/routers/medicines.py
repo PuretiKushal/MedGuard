@@ -6,6 +6,7 @@ from database import get_db, Medicine, ExpiryStatus
 from scheduler import calculate_expiry_status
 from datetime import date, datetime
 from typing import Optional
+from routers.auth import get_current_user, ensure_facility_access
 
 router = APIRouter()
 
@@ -40,7 +41,7 @@ def med_to_dict(m):
     }
 
 @router.get("/facility/{facility_id}")
-def get_medicines_by_facility(facility_id: int, status: Optional[str] = None, db: Session = Depends(get_db)):
+def get_medicines_by_facility(facility_id: int, status: Optional[str] = None, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     query = db.query(Medicine).filter(Medicine.facility_id == facility_id, Medicine.is_active == True)
     if status and status != "all":
         query = query.filter(Medicine.expiry_status == status)
@@ -48,7 +49,7 @@ def get_medicines_by_facility(facility_id: int, status: Optional[str] = None, db
     return [med_to_dict(m) for m in medicines]
 
 @router.post("/")
-def add_medicine(med: MedicineCreate, db: Session = Depends(get_db)):
+def add_medicine(med: MedicineCreate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     status, days = calculate_expiry_status(med.expiry_date)
     disposal = "pending_disposal" if status == ExpiryStatus.expired else "active"
     new_med = Medicine(**med.model_dump(), expiry_status=status, days_remaining=days, disposal_status=disposal)
@@ -58,10 +59,11 @@ def add_medicine(med: MedicineCreate, db: Session = Depends(get_db)):
     return med_to_dict(new_med)
 
 @router.put("/{medicine_id}/quantity")
-def update_quantity(medicine_id: int, quantity: int, db: Session = Depends(get_db)):
+def update_quantity(medicine_id: int, quantity: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
+    ensure_facility_access(current_user, med.facility_id)
     med.quantity = quantity
     db.commit()
     return {"message": "Updated", "quantity": quantity}
@@ -70,7 +72,7 @@ class DeductRequest(BaseModel):
     deduct_quantity: int
 
 @router.put("/{medicine_id}/deduct")
-def deduct_stock(medicine_id: int, req: DeductRequest, db: Session = Depends(get_db)):
+def deduct_stock(medicine_id: int, req: DeductRequest, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
@@ -86,7 +88,7 @@ class DisposeRequest(BaseModel):
     disposed_by: str
 
 @router.put("/{medicine_id}/dispose")
-def mark_disposed(medicine_id: int, req: DisposeRequest, db: Session = Depends(get_db)):
+def mark_disposed(medicine_id: int, req: DisposeRequest, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
@@ -99,7 +101,7 @@ def mark_disposed(medicine_id: int, req: DisposeRequest, db: Session = Depends(g
     return {"message": f"{med.name} marked as disposed"}
 
 @router.delete("/{medicine_id}")
-def delete_medicine(medicine_id: int, db: Session = Depends(get_db)):
+def delete_medicine(medicine_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if med:
         med.is_active = False
@@ -107,7 +109,7 @@ def delete_medicine(medicine_id: int, db: Session = Depends(get_db)):
     return {"message": "Removed from inventory"}
 
 @router.get("/redistribution/suggestions")
-def get_redistribution_suggestions(db: Session = Depends(get_db)):
+def get_redistribution_suggestions(db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     critical_meds = db.query(Medicine).filter(
         Medicine.expiry_status == ExpiryStatus.critical, Medicine.quantity > 50, Medicine.is_active == True
     ).all()
@@ -130,7 +132,7 @@ def get_redistribution_suggestions(db: Session = Depends(get_db)):
     return suggestions
 
 @router.get("/stockout/predictions")
-def get_stockout_predictions(db: Session = Depends(get_db)):
+def get_stockout_predictions(db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     predictions = []
     medicines = db.query(Medicine).filter(Medicine.is_active == True, Medicine.quantity > 0).all()
     for med in medicines:
@@ -143,7 +145,7 @@ def get_stockout_predictions(db: Session = Depends(get_db)):
     return predictions
 
 @router.get("/supplier/scores")
-def get_supplier_scores(db: Session = Depends(get_db)):
+def get_supplier_scores(db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     from sqlalchemy import func as sqlfunc
     results = db.query(
         Medicine.supplier, sqlfunc.avg(Medicine.days_remaining).label("avg_days"),
