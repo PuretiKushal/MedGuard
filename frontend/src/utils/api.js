@@ -22,9 +22,13 @@ export const uploadProofDocument = (facilityId, formData) =>
     headers: { "Content-Type": "multipart/form-data" },
   });
 export const getPendingFacilities = (adminKey) =>
-  api.get(`/api/facilities/admin/pending-review?admin_key=${adminKey}`);
+  api.get("/api/facilities/admin/pending-review", {
+    headers: { "X-Admin-Key": adminKey },
+  });
 export const verifyFacility = (facilityId, adminKey) =>
-  api.post(`/api/facilities/admin/${facilityId}/verify?admin_key=${adminKey}`);
+  api.post(`/api/facilities/admin/${facilityId}/verify`, null, {
+    headers: { "X-Admin-Key": adminKey },
+  });
 
 // Medicines
 export const getMedicines = (facilityId, status = "all") =>
