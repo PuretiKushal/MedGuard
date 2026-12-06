@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from database import get_db, User
 from security import verify_password
 import jwt
@@ -66,8 +66,8 @@ def ensure_facility_access(user: User, facility_id: int) -> None:
 
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(min_length=5, max_length=100)
+    password: str = Field(min_length=1, max_length=128)
 
 
 @router.post("/login")
