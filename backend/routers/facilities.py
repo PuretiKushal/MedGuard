@@ -33,10 +33,9 @@ def get_facility(facility_id: int, db: Session = Depends(get_db)):
     return {
         "id": f.id, "name": f.name, "facility_type": f.facility_type,
         "address": f.address, "area": f.area, "latitude": f.latitude,
-        "longitude": f.longitude, "phone": f.phone, "email": f.email,
+        "longitude": f.longitude, "phone": f.phone,
         "is_free_medicines": f.is_free_medicines,
         "verification_status": f.verification_status,
-        "verification_reason": f.verification_reason,
     }
 
 @router.get("/{facility_id}/stats")
