@@ -102,7 +102,7 @@ def mark_disposed(medicine_id: int, req: DisposeRequest, db: Session = Depends(g
         raise HTTPException(status_code=400, detail="Only expired medicines can be marked as disposed")
     med.disposal_status = "disposed"
     med.disposed_date = datetime.utcnow()
-    med.disposed_by = req.disposed_by
+    med.disposed_by = current_user.name
     db.commit()
     return {"message": f"{med.name} marked as disposed"}
 
