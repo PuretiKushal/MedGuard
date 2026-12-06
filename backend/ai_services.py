@@ -74,9 +74,12 @@ Flag as pending_review if: the name looks like test/junk data (e.g. "asdf", "tes
         text = response.content[0].text.strip()
         text = re.sub(r"^```json\s*|\s*```$", "", text.strip())
         parsed = json.loads(text)
-        status = parsed.get("status", "verified")
+        status = parsed.get("status")
         if status not in ["verified", "pending_review"]:
-            status = "verified"
+            return {
+                "status": "pending_review",
+                "reason": "Automated screening returned an invalid result. Manual verification is required."
+            }
         return {"status": status, "reason": parsed.get("reason")}
     except Exception as e:
         print(f"AI screening error (requiring manual review): {e}")
