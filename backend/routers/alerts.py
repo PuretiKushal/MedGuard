@@ -9,16 +9,18 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from fastapi.responses import StreamingResponse
 import io
 from datetime import datetime
+from routers.auth import get_current_user, ensure_facility_access
 
 router = APIRouter()
 
 @router.post("/trigger")
-def trigger_alerts():
+def trigger_alerts(current_user = Depends(get_current_user)):
     run_daily_expiry_check()
     return {"message": "Daily expiry check triggered successfully"}
 
 @router.get("/facility/{facility_id}")
-def get_alerts_for_facility(facility_id: int, db: Session = Depends(get_db)):
+def get_alerts_for_facility(facility_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, facility_id)
     critical = db.query(Medicine).filter(
         Medicine.facility_id == facility_id,
         Medicine.expiry_status == ExpiryStatus.critical,
@@ -53,7 +55,8 @@ def get_alerts_for_facility(facility_id: int, db: Session = Depends(get_db)):
     }
 
 @router.get("/facility/{facility_id}/compliance-report")
-def generate_compliance_report(facility_id: int, db: Session = Depends(get_db)):
+def generate_compliance_report(facility_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, facility_id)
     facility = db.query(Facility).filter(Facility.id == facility_id).first()
     expired_meds = db.query(Medicine).filter(
         Medicine.facility_id == facility_id,
