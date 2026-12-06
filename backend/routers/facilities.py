@@ -132,6 +132,15 @@ async def upload_proof_document(facility_id: int, file: UploadFile = File(...), 
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="File must be 5 MB or smaller.")
 
+    # Verify file signatures; the multipart Content-Type alone is client-controlled.
+    valid_signature = (
+        (file.content_type == "application/pdf" and content.startswith(b"%PDF-")) or
+        (file.content_type == "image/jpeg" and content.startswith(b"\\xff\\xd8\\xff")) or
+        (file.content_type == "image/png" and content.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+    )
+    if not valid_signature:
+        raise HTTPException(status_code=400, detail="File content does not match its declared type.")
+
     # Use a generated name; never trust the client-supplied filename for a filesystem path.
     os.makedirs("uploads/proofs", exist_ok=True)
     file_path = f"uploads/proofs/facility_{facility_id}_{uuid.uuid4().hex}{extension}"
