@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query, UploadFile, File
+from fastapi import APIRouter, Depends, Query, UploadFile, File, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_, desc
 from database import get_db, Medicine, Facility, PatientNotification, ExpiryStatus, SearchLog
@@ -138,10 +138,10 @@ class NotificationRequest(BaseModel):
 
 @router.post("/notify-me")
 def register_notification(req: NotificationRequest, db: Session = Depends(get_db)):
-    notif = PatientNotification(medicine_name=req.medicine_name, whatsapp_number=req.whatsapp_number)
-    db.add(notif)
-    db.commit()
-    return {"message": f"You'll be notified on WhatsApp when {req.medicine_name} is available nearby"}
+    raise HTTPException(
+        status_code=503,
+        detail="Restock notifications are temporarily unavailable until phone-number ownership verification is implemented."
+    )
 
 @router.get("/top-searches")
 def get_top_searches(db: Session = Depends(get_db)):
