@@ -15,7 +15,7 @@ router = APIRouter()
 
 @router.get("/")
 def get_all_facilities(db: Session = Depends(get_db)):
-    facilities = db.query(Facility).all()
+    facilities = db.query(Facility).filter(Facility.verification_status == "verified").all()
     return [
         {
             "id": f.id, "name": f.name, "facility_type": f.facility_type,
@@ -208,6 +208,12 @@ def verify_facility(
     facility = db.query(Facility).filter(Facility.id == facility_id).first()
     if not facility:
         raise HTTPException(status_code=404, detail="Facility not found")
+    if not facility.proof_document_path:
+        raise HTTPException(status_code=409, detail="A proof document must be uploaded before verification.")
+    proof_dir = os.path.realpath(os.path.join("uploads", "proofs"))
+    proof_path = os.path.realpath(facility.proof_document_path)
+    if os.path.commonpath([proof_dir, proof_path]) != proof_dir or not os.path.isfile(proof_path):
+        raise HTTPException(status_code=409, detail="The uploaded proof document is unavailable; upload it again before verification.")
     facility.verification_status = "verified"
     facility.verification_reason = None
     db.commit()
