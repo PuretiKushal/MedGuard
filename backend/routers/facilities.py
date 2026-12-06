@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
 from database import get_db, Facility, User
 from ai_services import screen_facility_registration
 import hashlib
+import hmac
 import os
 import shutil
 
@@ -128,12 +128,20 @@ async def upload_proof_document(facility_id: int, file: UploadFile = File(...), 
     return {"message": "Proof document uploaded. Awaiting manual review."}
 
 # ===== Admin-only endpoints =====
-ADMIN_KEY = os.getenv("ADMIN_SECRET_KEY", "medguard_admin_2026")
+ADMIN_KEY = os.getenv("ADMIN_SECRET_KEY")
+
+def check_admin_key(admin_key: str):
+    if not ADMIN_KEY:
+        raise HTTPException(status_code=503, detail="Admin verification is not configured.")
+    if not hmac.compare_digest(admin_key, ADMIN_KEY):
+        raise HTTPException(status_code=403, detail="Invalid admin key")
 
 @router.get("/admin/pending-review")
-def get_pending_facilities(admin_key: str, db: Session = Depends(get_db)):
-    if admin_key != ADMIN_KEY:
-        raise HTTPException(status_code=403, detail="Invalid admin key")
+def get_pending_facilities(
+    admin_key: str = Header(..., alias="X-Admin-Key"),
+    db: Session = Depends(get_db)
+):
+    check_admin_key(admin_key)
     facilities = db.query(Facility).filter(Facility.verification_status == "pending_review").all()
     return [
         {
@@ -146,9 +154,12 @@ def get_pending_facilities(admin_key: str, db: Session = Depends(get_db)):
     ]
 
 @router.post("/admin/{facility_id}/verify")
-def verify_facility(facility_id: int, admin_key: str, db: Session = Depends(get_db)):
-    if admin_key != ADMIN_KEY:
-        raise HTTPException(status_code=403, detail="Invalid admin key")
+def verify_facility(
+    facility_id: int,
+    admin_key: str = Header(..., alias="X-Admin-Key"),
+    db: Session = Depends(get_db)
+):
+    check_admin_key(admin_key)
     facility = db.query(Facility).filter(Facility.id == facility_id).first()
     if not facility:
         raise HTTPException(status_code=404, detail="Facility not found")
