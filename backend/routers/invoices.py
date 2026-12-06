@@ -117,6 +117,7 @@ def confirm_invoice(req: ConfirmInvoiceRequest, db: Session = Depends(get_db), c
             quantity = int(med.get("quantity", 0))
             if quantity <= 0:
                 raise ValueError()
+            med["quantity"] = quantity
             date.fromisoformat(med["expiry_date"])
             if med.get("manufacturing_date"):
                 date.fromisoformat(med["manufacturing_date"])
