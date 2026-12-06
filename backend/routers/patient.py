@@ -5,8 +5,6 @@ from database import get_db, Medicine, Facility, PatientNotification, ExpiryStat
 from pydantic import BaseModel
 import math
 
-
-
 router = APIRouter()
 
 GENERIC_MAP = {
@@ -40,7 +38,6 @@ def search_medicine(
     radius_km: float = Query(default=10), govt_only: bool = Query(default=False),
     db: Session = Depends(get_db)
 ):
-    # Log search for "most searched" feature
     db.add(SearchLog(query=name))
     db.commit()
 
@@ -123,16 +120,6 @@ def register_notification(req: NotificationRequest, db: Session = Depends(get_db
     db.add(notif)
     db.commit()
     return {"message": f"You'll be notified on WhatsApp when {req.medicine_name} is available nearby"}
-
-@router.get("/my-notifications")
-def get_my_notifications(whatsapp_number: str = Query(...), db: Session = Depends(get_db)):
-    notifs = db.query(PatientNotification).filter(
-        PatientNotification.whatsapp_number == whatsapp_number
-    ).order_by(PatientNotification.created_at.desc()).all()
-    return [
-        {"medicine_name": n.medicine_name, "notified": n.notified, "created_at": str(n.created_at)}
-        for n in notifs
-    ]
 
 @router.get("/top-searches")
 def get_top_searches(db: Session = Depends(get_db)):
