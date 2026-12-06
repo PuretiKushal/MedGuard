@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getPendingFacilities, verifyFacility } from "../../utils/api";
+import { getPendingFacilities, getFacilityProof, verifyFacility } from "../../utils/api";
 
 export default function AdminVerify() {
   const [adminKey, setAdminKey] = useState("");
@@ -16,6 +16,20 @@ export default function AdminVerify() {
       setError("Unable to load pending facilities. Check the admin key and server configuration.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadProof = async (id) => {
+    try {
+      const res = await getFacilityProof(id, adminKey);
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `facility_${id}_proof`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Unable to download this proof document. It may no longer be available on the server.");
     }
   };
 
@@ -56,7 +70,11 @@ export default function AdminVerify() {
                     <button onClick={() => handleVerify(f.id)} className="btn-fill text-xs">✓ Verify</button>
                   </div>
                   <div className="text-xs text-amber bg-amber-light rounded-lg px-3 py-2 font-mono">{f.verification_reason}</div>
-                  {f.proof_document_path && <div className="text-xs text-green font-mono mt-2">✓ Proof document submitted</div>}
+                  {f.proof_document_path && (
+                    <button onClick={() => handleDownloadProof(f.id)} className="text-xs text-green font-mono mt-2 underline">
+                      ↓ Download proof document
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
