@@ -43,6 +43,7 @@ def med_to_dict(m):
 @router.get("/facility/{facility_id}")
 def get_medicines_by_facility(facility_id: int, status: Optional[str] = None, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
     ensure_facility_access(current_user, facility_id)
+    ensure_facility_access(current_user, facility_id)
     query = db.query(Medicine).filter(Medicine.facility_id == facility_id, Medicine.is_active == True)
     if status and status != "all":
         query = query.filter(Medicine.expiry_status == status)
@@ -51,6 +52,7 @@ def get_medicines_by_facility(facility_id: int, status: Optional[str] = None, db
 
 @router.post("/")
 def add_medicine(med: MedicineCreate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, med.facility_id)
     ensure_facility_access(current_user, med.facility_id)
     status, days = calculate_expiry_status(med.expiry_date)
     disposal = "pending_disposal" if status == ExpiryStatus.expired else "active"
