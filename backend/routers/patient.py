@@ -35,6 +35,13 @@ def stock_health_score(med: Medicine, distance_km: float) -> float:
 @router.get("/facility/{facility_id}/medicines")
 def get_public_facility_medicines(facility_id: int, db: Session = Depends(get_db)):
     """Expose only patient-facing stock fields, not internal batch or supplier records."""
+    facility = db.query(Facility).filter(
+        Facility.id == facility_id,
+        Facility.verification_status == "verified"
+    ).first()
+    if not facility:
+        return []
+
     medicines = db.query(Medicine).filter(
         Medicine.facility_id == facility_id,
         Medicine.is_active == True,
@@ -68,6 +75,8 @@ def search_medicine(
     results = []
 
     for facility in facilities:
+        if facility.verification_status != "verified":
+            continue
         if govt_only and facility.facility_type not in ["government_hospital", "phc"]:
             continue
         distance = haversine(lat, lng, facility.latitude, facility.longitude)
@@ -107,6 +116,8 @@ def get_substitutes(name, generic_name, lat, lng, radius_km, db):
     facilities = db.query(Facility).all()
     subs = []
     for facility in facilities:
+        if facility.verification_status != "verified":
+            continue
         distance = haversine(lat, lng, facility.latitude, facility.longitude)
         if distance > radius_km:
             continue
