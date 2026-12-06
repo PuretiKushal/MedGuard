@@ -52,7 +52,6 @@ export const confirmInvoice = (data) => api.post("/api/invoices/confirm", data);
 
 // Alerts
 export const getAlerts = (facilityId) => api.get(`/api/alerts/facility/${facilityId}`);
-export const triggerAlerts = () => api.post("/api/alerts/trigger");
 export const getComplianceReport = (facilityId) =>
   api.get(`/api/alerts/facility/${facilityId}/compliance-report`, { responseType: "blob" });
 
@@ -65,8 +64,6 @@ export const scanPrescription = (formData, lat, lng) =>
   });
 export const registerNotification = (medicine_name, whatsapp_number) =>
   api.post("/api/patient/notify-me", { medicine_name, whatsapp_number });
-export const getMyNotifications = (whatsapp_number) =>
-  api.get(`/api/patient/my-notifications?whatsapp_number=${encodeURIComponent(whatsapp_number)}`);
 export const getTopSearches = () => api.get("/api/patient/top-searches");
 export const getFacilityMedicines = (facilityId) => api.get(`/api/medicines/facility/${facilityId}`);
 
