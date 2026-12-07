@@ -27,9 +27,13 @@ def get_all_facilities(db: Session = Depends(get_db)):
         for f in facilities
     ]
 
-@router.get("/{facility_id}")
+@router.get("/{facility_id:int}")
 def get_facility(facility_id: int, db: Session = Depends(get_db)):
-    f = db.query(Facility).filter(Facility.id == facility_id).first()
+    # Public facility details are available only after verification.
+    f = db.query(Facility).filter(
+        Facility.id == facility_id,
+        Facility.verification_status == "verified"
+    ).first()
     if not f:
         raise HTTPException(status_code=404, detail="Facility not found")
     return {
