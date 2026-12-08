@@ -140,3 +140,13 @@ class RegistrationAttempt(Base):
     id = Column(BigInteger, primary_key=True, autoincrement=True)
     ip_hash = Column(String(64), nullable=False)
     attempted_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        Index("ix_login_attempts_email_attempted", "email_hash", "attempted_at"),
+    )
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    email_hash = Column(String(64), nullable=False)
+    attempted_at = Column(DateTime, nullable=False, server_default=func.now())
