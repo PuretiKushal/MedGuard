@@ -1,12 +1,15 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Header, Request
 from fastapi.responses import FileResponse
 import mimetypes
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from pydantic import BaseModel, Field
-from database import get_db, Facility, User, FacilityType
+from database import get_db, Facility, User, FacilityType, RegistrationAttempt
 from ai_services import screen_facility_registration
 from security import hash_password
-from routers.auth import get_current_user, ensure_facility_access
+from routers.auth import get_current_user, ensure_facility_access, get_secret_key
+from datetime import datetime, timedelta
+import hashlib
 import hmac
 import os
 import uuid
@@ -77,8 +80,51 @@ class RegisterFacilityRequest(BaseModel):
     admin_email: str = Field(min_length=5, max_length=100)
     admin_password: str = Field(min_length=12, max_length=128)
 
+
+def enforce_registration_rate_limit(db: Session, client_ip: str) -> None:
+    # Store a keyed hash rather than a raw IP address.
+    secret = get_secret_key().encode()
+    ip_hash = hmac.new(secret, client_ip.encode(), hashlib.sha256).hexdigest()
+
+    # Serialize requests from the same IP so simultaneous requests cannot bypass the limit.
+    lock_id = int(ip_hash[:15], 16)
+    db.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
+
+    now = datetime.utcnow()
+    day_ago = now - timedelta(hours=24)
+    db.query(RegistrationAttempt).filter(
+        RegistrationAttempt.attempted_at < day_ago
+    ).delete(synchronize_session=False)
+
+    recent_hour = db.query(RegistrationAttempt).filter(
+        RegistrationAttempt.ip_hash == ip_hash,
+        RegistrationAttempt.attempted_at >= now - timedelta(hours=1)
+    ).count()
+    recent_day = db.query(RegistrationAttempt).filter(
+        RegistrationAttempt.ip_hash == ip_hash,
+        RegistrationAttempt.attempted_at >= day_ago
+    ).count()
+
+    if recent_hour >= 3 or recent_day >= 10:
+        db.rollback()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many registration attempts. Please try again later."
+        )
+
+    db.add(RegistrationAttempt(ip_hash=ip_hash))
+    # Persist the attempt before the external AI call, including failed screening attempts.
+    db.commit()
+
+
 @router.post("/register")
-def register_facility(req: RegisterFacilityRequest, db: Session = Depends(get_db)):
+def register_facility(req: RegisterFacilityRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else None
+    if not client_ip:
+        raise HTTPException(status_code=503, detail="Registration is temporarily unavailable.")
+
+    enforce_registration_rate_limit(db, client_ip)
+
     existing_user = db.query(User).filter(User.email == req.admin_email).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="This admin email is already registered.")
