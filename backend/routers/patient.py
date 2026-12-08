@@ -1,11 +1,9 @@
-from fastapi import APIRouter, Depends, Query, UploadFile, File
+from fastapi import APIRouter, Depends, Query, UploadFile, File, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_, desc
-from database import get_db, Medicine, Facility, PatientNotification, ExpiryStatus, SearchLog
+from sqlalchemy import or_
+from database import get_db, Medicine, Facility, PatientNotification, ExpiryStatus
 from pydantic import BaseModel
 import math
-
-
 
 router = APIRouter()
 
@@ -34,21 +32,51 @@ def stock_health_score(med: Medicine, distance_km: float) -> float:
     distance_score = max(0, (20 - distance_km) / 20) * 30
     return qty_score + days_score + distance_score
 
+@router.get("/facility/{facility_id}/medicines")
+def get_public_facility_medicines(facility_id: int, db: Session = Depends(get_db)):
+    """Expose only patient-facing stock fields, not internal batch or supplier records."""
+    facility = db.query(Facility).filter(
+        Facility.id == facility_id,
+        Facility.verification_status == "verified"
+    ).first()
+    if not facility:
+        return []
+
+    medicines = db.query(Medicine).filter(
+        Medicine.facility_id == facility_id,
+        Medicine.is_active == True,
+        Medicine.quantity > 0,
+        Medicine.expiry_status != ExpiryStatus.expired
+    ).order_by(Medicine.expiry_date.asc()).all()
+    return [
+        {
+            "id": med.id,
+            "name": med.name,
+            "generic_name": med.generic_name,
+            "quantity": med.quantity,
+            "mrp": med.mrp,
+            "expiry_date": str(med.expiry_date),
+            "expiry_status": med.expiry_status,
+        }
+        for med in medicines
+    ]
+
 @router.get("/search")
 def search_medicine(
-    name: str = Query(...), lat: float = Query(...), lng: float = Query(...),
-    radius_km: float = Query(default=10), govt_only: bool = Query(default=False),
+    name: str = Query(..., min_length=2, max_length=100),
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    radius_km: float = Query(default=10, ge=1, le=50),
+    govt_only: bool = Query(default=False),
     db: Session = Depends(get_db)
 ):
-    # Log search for "most searched" feature
-    db.add(SearchLog(query=name))
-    db.commit()
-
     generic_name = GENERIC_MAP.get(name.lower().split()[0], name.lower())
     facilities = db.query(Facility).all()
     results = []
 
     for facility in facilities:
+        if facility.verification_status != "verified":
+            continue
         if govt_only and facility.facility_type not in ["government_hospital", "phc"]:
             continue
         distance = haversine(lat, lng, facility.latitude, facility.longitude)
@@ -88,6 +116,8 @@ def get_substitutes(name, generic_name, lat, lng, radius_km, db):
     facilities = db.query(Facility).all()
     subs = []
     for facility in facilities:
+        if facility.verification_status != "verified":
+            continue
         distance = haversine(lat, lng, facility.latitude, facility.longitude)
         if distance > radius_km:
             continue
@@ -119,24 +149,7 @@ class NotificationRequest(BaseModel):
 
 @router.post("/notify-me")
 def register_notification(req: NotificationRequest, db: Session = Depends(get_db)):
-    notif = PatientNotification(medicine_name=req.medicine_name, whatsapp_number=req.whatsapp_number)
-    db.add(notif)
-    db.commit()
-    return {"message": f"You'll be notified on WhatsApp when {req.medicine_name} is available nearby"}
-
-@router.get("/my-notifications")
-def get_my_notifications(whatsapp_number: str = Query(...), db: Session = Depends(get_db)):
-    notifs = db.query(PatientNotification).filter(
-        PatientNotification.whatsapp_number == whatsapp_number
-    ).order_by(PatientNotification.created_at.desc()).all()
-    return [
-        {"medicine_name": n.medicine_name, "notified": n.notified, "created_at": str(n.created_at)}
-        for n in notifs
-    ]
-
-@router.get("/top-searches")
-def get_top_searches(db: Session = Depends(get_db)):
-    results = db.query(
-        SearchLog.query, func.count(SearchLog.id).label("count")
-    ).group_by(SearchLog.query).order_by(desc("count")).limit(5).all()
-    return [{"query": r.query, "count": r.count} for r in results]
+    raise HTTPException(
+        status_code=503,
+        detail="Restock notifications are temporarily unavailable until phone-number ownership verification is implemented."
+    )

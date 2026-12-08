@@ -44,7 +44,7 @@ def screen_facility_registration(name: str, address: str, area: str, phone: str,
         }
 
     if not client:
-        return {"status": "verified", "reason": None}
+        return {"status": "pending_review", "reason": "Automated screening is unavailable. Manual verification is required."}
 
     try:
         existing_names_str = ", ".join(existing_facility_names[:50]) if existing_facility_names else "none"
@@ -74,13 +74,21 @@ Flag as pending_review if: the name looks like test/junk data (e.g. "asdf", "tes
         text = response.content[0].text.strip()
         text = re.sub(r"^```json\s*|\s*```$", "", text.strip())
         parsed = json.loads(text)
-        status = parsed.get("status", "verified")
+        status = parsed.get("status")
         if status not in ["verified", "pending_review"]:
-            status = "verified"
-        return {"status": status, "reason": parsed.get("reason")}
+            return {
+                "status": "pending_review",
+                "reason": "Automated screening returned an invalid result. Manual verification is required."
+            }
+        if status == "pending_review":
+            return {"status": "pending_review", "reason": parsed.get("reason") or "Automated screening flagged this registration. Manual verification is required."}
+        return {
+            "status": "pending_review",
+            "reason": "Automated plausibility screening passed. Manual proof review is required before the facility can be marked verified."
+        }
     except Exception as e:
-        print(f"AI screening error (defaulting to verified): {e}")
-        return {"status": "verified", "reason": None}
+        print(f"AI screening error (requiring manual review): {e}")
+        return {"status": "pending_review", "reason": "Automated screening could not be completed. Manual verification is required."}
 
 
 def normalize_medicine_name(raw_name: str, known_generics: dict) -> dict:

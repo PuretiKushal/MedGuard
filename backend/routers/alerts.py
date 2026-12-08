@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from database import get_db, Medicine, Facility, ExpiryStatus
-from scheduler import run_daily_expiry_check, send_whatsapp_alert, send_email_alert
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
@@ -9,16 +8,13 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from fastapi.responses import StreamingResponse
 import io
 from datetime import datetime
+from routers.auth import get_current_user, ensure_facility_access
 
 router = APIRouter()
 
-@router.post("/trigger")
-def trigger_alerts():
-    run_daily_expiry_check()
-    return {"message": "Daily expiry check triggered successfully"}
-
 @router.get("/facility/{facility_id}")
-def get_alerts_for_facility(facility_id: int, db: Session = Depends(get_db)):
+def get_alerts_for_facility(facility_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, facility_id)
     critical = db.query(Medicine).filter(
         Medicine.facility_id == facility_id,
         Medicine.expiry_status == ExpiryStatus.critical,
@@ -53,7 +49,8 @@ def get_alerts_for_facility(facility_id: int, db: Session = Depends(get_db)):
     }
 
 @router.get("/facility/{facility_id}/compliance-report")
-def generate_compliance_report(facility_id: int, db: Session = Depends(get_db)):
+def generate_compliance_report(facility_id: int, db: Session = Depends(get_db), current_user = Depends(get_current_user)):
+    ensure_facility_access(current_user, facility_id)
     facility = db.query(Facility).filter(Facility.id == facility_id).first()
     expired_meds = db.query(Medicine).filter(
         Medicine.facility_id == facility_id,
@@ -70,7 +67,7 @@ def generate_compliance_report(facility_id: int, db: Session = Depends(get_db)):
     elements.append(Spacer(1, 10))
     elements.append(Paragraph(f"Facility: {facility.name if facility else 'Unknown'}", styles["Normal"]))
     elements.append(Paragraph(f"Date Generated: {datetime.now().strftime('%d %B %Y')}", styles["Normal"]))
-    elements.append(Paragraph(f"District: Visakhapatnam | State: Andhra Pradesh", styles["Normal"]))
+    elements.append(Paragraph("District: Visakhapatnam | State: Andhra Pradesh", styles["Normal"]))
     elements.append(Spacer(1, 20))
 
     table_data = [["Medicine Name", "Batch No.", "Qty", "Expiry Date", "Reason", "Disposal Auth."]]

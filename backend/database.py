@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, Float, Date, DateTime, Boolean, Text, ForeignKey, Enum
+from sqlalchemy import create_engine, Column, Integer, BigInteger, String, Float, Date, DateTime, Boolean, Text, ForeignKey, Enum, Index
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from sqlalchemy.sql import func
@@ -131,3 +131,22 @@ class SearchLog(Base):
     id = Column(Integer, primary_key=True, index=True)
     query = Column(String(200), nullable=False)
     searched_at = Column(DateTime, server_default=func.now())
+
+class RegistrationAttempt(Base):
+    __tablename__ = "registration_attempts"
+    __table_args__ = (
+        Index("ix_registration_attempts_ip_attempted", "ip_hash", "attempted_at"),
+    )
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    ip_hash = Column(String(64), nullable=False)
+    attempted_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class LoginAttempt(Base):
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        Index("ix_login_attempts_email_attempted", "email_hash", "attempted_at"),
+    )
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    email_hash = Column(String(64), nullable=False)
+    attempted_at = Column(DateTime, nullable=False, server_default=func.now())

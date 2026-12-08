@@ -22,9 +22,18 @@ export const uploadProofDocument = (facilityId, formData) =>
     headers: { "Content-Type": "multipart/form-data" },
   });
 export const getPendingFacilities = (adminKey) =>
-  api.get(`/api/facilities/admin/pending-review?admin_key=${adminKey}`);
+  api.get("/api/facilities/admin/pending-review", {
+    headers: { "X-Admin-Key": adminKey },
+  });
+export const getFacilityProof = (facilityId, adminKey) =>
+  api.get(`/api/facilities/admin/${facilityId}/proof`, {
+    responseType: "blob",
+    headers: { "X-Admin-Key": adminKey },
+  });
 export const verifyFacility = (facilityId, adminKey) =>
-  api.post(`/api/facilities/admin/${facilityId}/verify?admin_key=${adminKey}`);
+  api.post(`/api/facilities/admin/${facilityId}/verify`, null, {
+    headers: { "X-Admin-Key": adminKey },
+  });
 
 // Medicines
 export const getMedicines = (facilityId, status = "all") =>
@@ -48,7 +57,6 @@ export const confirmInvoice = (data) => api.post("/api/invoices/confirm", data);
 
 // Alerts
 export const getAlerts = (facilityId) => api.get(`/api/alerts/facility/${facilityId}`);
-export const triggerAlerts = () => api.post("/api/alerts/trigger");
 export const getComplianceReport = (facilityId) =>
   api.get(`/api/alerts/facility/${facilityId}/compliance-report`, { responseType: "blob" });
 
@@ -61,9 +69,6 @@ export const scanPrescription = (formData, lat, lng) =>
   });
 export const registerNotification = (medicine_name, whatsapp_number) =>
   api.post("/api/patient/notify-me", { medicine_name, whatsapp_number });
-export const getMyNotifications = (whatsapp_number) =>
-  api.get(`/api/patient/my-notifications?whatsapp_number=${encodeURIComponent(whatsapp_number)}`);
-export const getTopSearches = () => api.get("/api/patient/top-searches");
-export const getFacilityMedicines = (facilityId) => api.get(`/api/medicines/facility/${facilityId}`);
+export const getFacilityMedicines = (facilityId) => api.get(`/api/patient/facility/${facilityId}/medicines`);
 
 export default api;

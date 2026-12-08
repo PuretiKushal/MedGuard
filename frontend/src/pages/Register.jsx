@@ -145,7 +145,7 @@ export default function Register() {
               </div>
               <div>
                 <label className="block text-xs font-mono text-ink-faded mb-1.5 uppercase tracking-wider">Password *</label>
-                <input className="input-field" type="password" required minLength={6} value={form.admin_password} onChange={(e) => set("admin_password", e.target.value)} placeholder="At least 6 characters" />
+                <input className="input-field" type="password" required minLength={12} value={form.admin_password} onChange={(e) => set("admin_password", e.target.value)} placeholder="At least 12 characters" />
               </div>
             </div>
           </div>

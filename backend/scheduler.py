@@ -3,6 +3,7 @@ from datetime import date, datetime
 from sqlalchemy.orm import Session
 from twilio.rest import Client
 import os
+from html import escape
 from dotenv import load_dotenv
 from ai_services import generate_alert_summary
 
@@ -43,14 +44,14 @@ def run_daily_expiry_check():
 
         for facility_id, meds in critical_by_facility.items():
             facility = db.query(Facility).filter(Facility.id == facility_id).first()
-            if facility:
+            if facility and facility.verification_status == "verified":
                 summary = generate_alert_summary(facility.name, meds, warning_by_facility.get(facility_id, []))
                 send_whatsapp_alert(facility, meds, "critical", summary)
                 send_email_alert(facility, meds, "critical", summary)
 
         for facility_id, meds in warning_by_facility.items():
             facility = db.query(Facility).filter(Facility.id == facility_id).first()
-            if facility and facility_id not in critical_by_facility:
+            if facility and facility.verification_status == "verified" and facility_id not in critical_by_facility:
                 summary = generate_alert_summary(facility.name, meds, [])
                 send_email_alert(facility, meds, "warning", summary)
 
@@ -93,15 +94,15 @@ def send_email_alert(facility, medicines, alert_type, summary=None):
             return
         subject = f"MedGuard {'CRITICAL' if alert_type == 'critical' else 'WARNING'} Alert — {facility.name}"
         rows = "".join([
-            f"<tr><td>{m.name}</td><td>{m.generic_name or '-'}</td><td>{m.quantity}</td><td>{m.expiry_date}</td><td>{m.days_remaining}</td>"
+            f"<tr><td>{escape(str(m.name))}</td><td>{escape(str(m.generic_name or '-'))}</td><td>{m.quantity}</td><td>{m.expiry_date}</td><td>{m.days_remaining}</td>"
             f"<td style='color:{'#B23A3A' if m.expiry_status in ['critical','expired'] else '#C98A2E'}'>{m.expiry_status.upper()}</td></tr>"
             for m in medicines
         ])
-        summary_html = f"<p style='background:#F8EFDF;padding:12px;border-radius:6px;font-style:italic'>{summary}</p>" if summary else ""
+        summary_html = f"<p style='background:#F8EFDF;padding:12px;border-radius:6px;font-style:italic'>{escape(str(summary))}</p>" if summary else ""
         html = f"""
         <html><body style="font-family:sans-serif">
         <h2 style='color:#1C2620'>MedGuard Daily Alert</h2>
-        <p><strong>Facility:</strong> {facility.name}</p>
+        <p><strong>Facility:</strong> {escape(str(facility.name))}</p>
         <p><strong>Date:</strong> {datetime.now().strftime('%d %B %Y')}</p>
         {summary_html}
         <table border='1' cellpadding='8' cellspacing='0' style='border-collapse:collapse;width:100%'>
@@ -121,24 +122,5 @@ def send_email_alert(facility, medicines, alert_type, summary=None):
         print(f"Email error for {facility.name}: {e}")
 
 def trigger_restock_notifications(medicine_name: str, facility_id: int):
-    db: Session = SessionLocal()
-    try:
-        notifications = db.query(PatientNotification).filter(
-            PatientNotification.medicine_name.ilike(f"%{medicine_name}%"), PatientNotification.notified == False
-        ).all()
-        for notif in notifications:
-            try:
-                account_sid = os.getenv("TWILIO_ACCOUNT_SID")
-                auth_token = os.getenv("TWILIO_AUTH_TOKEN")
-                from_number = os.getenv("TWILIO_WHATSAPP_FROM")
-                client = Client(account_sid, auth_token)
-                client.messages.create(
-                    body=f"✅ *MedGuard Restock Alert*\n\n{medicine_name} is now available nearby.\nCheck MedGuard for details.",
-                    from_=from_number, to=f"whatsapp:{notif.whatsapp_number}"
-                )
-                notif.notified = True
-            except Exception as e:
-                print(f"Restock notification error: {e}")
-        db.commit()
-    finally:
-        db.close()
+    """Disabled until restock subscriptions include verified phone ownership (OTP)."""
+    print("Restock notifications are disabled until phone-number ownership verification is implemented.")

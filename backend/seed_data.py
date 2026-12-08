@@ -1,13 +1,14 @@
 from database import SessionLocal, Base, engine, Facility, Medicine, User, FacilityType, ExpiryStatus
 from scheduler import calculate_expiry_status
 from datetime import date, timedelta
-import hashlib
+import os
+from security import hash_password
+
+if os.getenv("ALLOW_DEMO_SEED") != "true":
+    raise SystemExit("Demo seeding is disabled. Set ALLOW_DEMO_SEED=true only in a disposable development database.")
 
 Base.metadata.create_all(bind=engine)
 db = SessionLocal()
-
-def hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode()).hexdigest()
 
 print("Seeding facilities...")
 facilities_data = [
@@ -201,11 +202,10 @@ for u in users_data:
             hashed_password=hash_password(u["password"])
         )
         db.add(user)
+    else:
+        existing.hashed_password = hash_password(u["password"])
 db.commit()
 print(f"  {len(users_data)} users seeded.")
 
 db.close()
 print("\n✅ Sample data seeded successfully!")
-print("\nLogin credentials:")
-for u in users_data:
-    print(f"  {u['email']} / {u['password']}")
