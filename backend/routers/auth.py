@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from pydantic import BaseModel, Field
-from database import get_db, User
+from database import get_db, User, LoginAttempt
 from security import verify_password
 import jwt
 import os
+import hashlib
+import hmac
 from datetime import datetime, timedelta
 
 router = APIRouter()
@@ -70,11 +73,50 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+def enforce_login_rate_limit(db: Session, email: str) -> str:
+    # Hash the normalized email so the database never stores login identifiers.
+    normalized_email = email.strip().lower()
+    email_hash = hmac.new(
+        get_secret_key().encode(), normalized_email.encode(), hashlib.sha256
+    ).hexdigest()
+
+    # Serialize attempts for this email to prevent simultaneous requests bypassing the limit.
+    lock_id = int(email_hash[:15], 16)
+    db.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
+
+    now = datetime.utcnow()
+    window_start = now - timedelta(minutes=15)
+    db.query(LoginAttempt).filter(
+        LoginAttempt.attempted_at < now - timedelta(hours=24)
+    ).delete(synchronize_session=False)
+
+    recent_attempts = db.query(LoginAttempt).filter(
+        LoginAttempt.email_hash == email_hash,
+        LoginAttempt.attempted_at >= window_start
+    ).count()
+
+    if recent_attempts >= 10:
+        db.rollback()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many sign-in attempts. Please wait 15 minutes before trying again."
+        )
+
+    return email_hash
+
+
 @router.post("/login")
 def login(req: LoginRequest, db: Session = Depends(get_db)):
+    email_hash = enforce_login_rate_limit(db, req.email)
     user = db.query(User).filter(User.email == req.email).first()
     if not user or not user.is_active or not verify_password(req.password, user.hashed_password):
+        db.add(LoginAttempt(email_hash=email_hash))
+        db.commit()
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    # A successful login clears previous failed attempts for this email.
+    db.query(LoginAttempt).filter(LoginAttempt.email_hash == email_hash).delete(synchronize_session=False)
+    db.commit()
     token = create_token(user.id, user.facility_id)
     return {
         "token": token,
