@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query, UploadFile, File, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_, desc
-from database import get_db, Medicine, Facility, PatientNotification, ExpiryStatus, SearchLog
+from sqlalchemy import or_
+from database import get_db, Medicine, Facility, PatientNotification, ExpiryStatus
 from pydantic import BaseModel
 import math
 
@@ -63,13 +63,13 @@ def get_public_facility_medicines(facility_id: int, db: Session = Depends(get_db
 
 @router.get("/search")
 def search_medicine(
-    name: str = Query(...), lat: float = Query(...), lng: float = Query(...),
-    radius_km: float = Query(default=10), govt_only: bool = Query(default=False),
+    name: str = Query(..., min_length=2, max_length=100),
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    radius_km: float = Query(default=10, ge=1, le=50),
+    govt_only: bool = Query(default=False),
     db: Session = Depends(get_db)
 ):
-    db.add(SearchLog(query=name))
-    db.commit()
-
     generic_name = GENERIC_MAP.get(name.lower().split()[0], name.lower())
     facilities = db.query(Facility).all()
     results = []
@@ -153,10 +153,3 @@ def register_notification(req: NotificationRequest, db: Session = Depends(get_db
         status_code=503,
         detail="Restock notifications are temporarily unavailable until phone-number ownership verification is implemented."
     )
-
-@router.get("/top-searches")
-def get_top_searches(db: Session = Depends(get_db)):
-    results = db.query(
-        SearchLog.query, func.count(SearchLog.id).label("count")
-    ).group_by(SearchLog.query).order_by(desc("count")).limit(5).all()
-    return [{"query": r.query, "count": r.count} for r in results]
