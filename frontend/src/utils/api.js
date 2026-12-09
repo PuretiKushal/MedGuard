@@ -63,10 +63,13 @@ export const getComplianceReport = (facilityId) =>
 // Patient
 export const searchMedicine = (name, lat, lng, govtOnly = false) =>
   api.get(`/api/patient/search?name=${encodeURIComponent(name)}&lat=${lat}&lng=${lng}&govt_only=${govtOnly}`);
-export const scanPrescription = (formData, lat, lng) =>
-  api.post(`/api/patient/prescription-scan?lat=${lat}&lng=${lng}`, formData, {
-    headers: { "Content-Type": "multipart/form-data" },
-  });
+export const scanPrescription = (rawText, lat, lng) => {
+  const formData = new FormData();
+  formData.append("raw_text", rawText);
+  formData.append("lat", String(lat));
+  formData.append("lng", String(lng));
+  return api.post("/api/patient/prescription-scan", formData);
+};
 export const registerNotification = (medicine_name, whatsapp_number) =>
   api.post("/api/patient/notify-me", { medicine_name, whatsapp_number });
 export const getFacilityMedicines = (facilityId) => api.get(`/api/patient/facility/${facilityId}/medicines`);
