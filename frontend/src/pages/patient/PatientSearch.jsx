@@ -187,6 +187,9 @@ Do not guess illegible medicine names. If no medicine can be identified, return 
           <button onClick={handlePrescScan} disabled={!prescFile || prescLoading} className="btn-fill w-full mt-4 justify-center">
             {prescLoading ? "Scanning..." : "Scan & find medicines"}
           </button>
+          <p className="mt-2 text-xs text-ink-faded text-center">
+            AI can misread prescriptions. Verify every detected medicine against the original before searching or taking action.
+          </p>
           {prescResult?.error && (
             <div className="mt-4 text-xs text-red bg-red-light border border-red/20 rounded-lg px-3 py-2">
               {prescResult.message}
