@@ -8,7 +8,7 @@ Medicine expiry and inventory management for hospitals and pharmacies, with a pa
 
 ### For hospitals and pharmacies
 - Manage medicine batches, quantities, expiry dates and disposal status.
-- Upload invoice images for AI-assisted medicine detail extraction in the browser; review the extracted rows before saving stock changes.
+- Upload invoice files for AI-assisted medicine detail extraction in the browser; review the extracted rows before saving stock changes.
 - Track medicines nearing expiry and receive scheduled email/WhatsApp alerts when the corresponding integrations are configured.
 - Generate PDF compliance reports.
 - View inventory insights, including rule-based stockout estimates, supplier shelf-life summaries and possible cross-facility redistribution opportunities.
@@ -24,7 +24,7 @@ Medicine expiry and inventory management for hospitals and pharmacies, with a pa
 - **Frontend:** React, Vite, Tailwind CSS, Axios, Leaflet / React Leaflet
 - **Backend:** Python, FastAPI, SQLAlchemy
 - **Database:** PostgreSQL (Supabase)
-- **AI:** Anthropic API for facility screening, medicine-name normalization and alert summaries; Puter AI is used by the browser-based invoice image workflow
+- **AI:** Anthropic API for facility screening, medicine-name normalization and alert summaries; Puter AI is used by the browser-based invoice workflow
 - **Deployment:** Vercel (frontend), Render (backend)
 
 ## Run locally
@@ -92,8 +92,8 @@ npm run dev
 
 ## Notes
 
-- Invoice image extraction is AI-assisted in the browser. Extracted details should be checked and corrected before confirming inventory changes.
+- Invoice extraction is AI-assisted in the browser. Extracted details should be checked and corrected before confirming inventory changes.
 - Patient prescription scanning and restock notifications are not currently available.
 - Stockout estimates are simple rule-based estimates, not demand forecasting.
 - Facility proof documents are currently saved on the backend service's local filesystem; use persistent storage when deploying this workflow to an environment with ephemeral filesystems.
-- Keep backend secrets in environment variables. Do not commit real `.env` files or API keys.
+- Never put private API keys or server secrets in frontend environment variables: `VITE_*` values are exposed in browser builds.
