@@ -4,6 +4,8 @@ from sqlalchemy import or_
 from database import get_db, Medicine, Facility, PatientNotification, ExpiryStatus
 from pydantic import BaseModel
 import math
+import json
+import re
 
 router = APIRouter()
 
@@ -132,16 +134,45 @@ def get_substitutes(name, generic_name, lat, lng, radius_km, db):
 from fastapi import Form
 
 @router.post("/prescription-scan")
-async def scan_prescription(lat: float = Form(...), lng: float = Form(...), raw_text: str = Form(...)):
-    lines = [l.strip() for l in raw_text.split("\n") if len(l.strip()) > 3]
-    medicine_keywords = ["tab", "cap", "syp", "inj", "mg", "ml", "tablet", "capsule"]
+async def scan_prescription(
+    lat: float = Form(..., ge=-90, le=90),
+    lng: float = Form(..., ge=-180, le=180),
+    raw_text: str = Form(..., min_length=2, max_length=12000),
+):
+    """Accept medicine names extracted from the uploaded prescription by browser-side AI."""
+    cleaned_text = raw_text.strip()
+    try:
+        parsed = json.loads(cleaned_text)
+        if not isinstance(parsed, list):
+            raise ValueError("Expected a JSON array")
+        candidates = [
+            item.get("name", "") if isinstance(item, dict) else item
+            for item in parsed
+        ]
+    except (json.JSONDecodeError, ValueError):
+        candidates = cleaned_text.splitlines()
+
     medicines_found = []
-    for line in lines:
-        if any(kw in line.lower() for kw in medicine_keywords):
-            words = line.split()
-            if words:
-                medicines_found.append(words[0])
-    return {"raw_text": raw_text, "detected_medicines": medicines_found[:10], "search_lat": lat, "search_lng": lng}
+    seen = set()
+    for candidate in candidates:
+        if not isinstance(candidate, str):
+            continue
+        name = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", candidate).strip()
+        name = re.sub(r"\s+", " ", name)
+        if not name or len(name) > 100 or len(name) < 2:
+            continue
+        if name.lower() in {"medicine", "medicines", "medicine name", "prescription", "none", "n/a"}:
+            continue
+        key = name.casefold()
+        if key not in seen:
+            seen.add(key)
+            medicines_found.append(name)
+
+    return {
+        "detected_medicines": medicines_found[:10],
+        "search_lat": lat,
+        "search_lng": lng,
+    }
 
 class NotificationRequest(BaseModel):
     medicine_name: str
