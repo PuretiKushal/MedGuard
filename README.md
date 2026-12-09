@@ -1,1 +1,99 @@
 # MedGuard
+
+Medicine expiry and inventory management for hospitals and pharmacies, with a patient-facing medicine availability search for Visakhapatnam.
+
+**Live app:** https://med-guard-platform.vercel.app
+
+## What it does
+
+### For hospitals and pharmacies
+- Manage medicine batches, quantities, expiry dates and disposal status.
+- Upload invoice images for AI-assisted medicine detail extraction in the browser; review the extracted rows before saving stock changes.
+- Track medicines nearing expiry and receive scheduled email/WhatsApp alerts when the corresponding integrations are configured.
+- Generate PDF compliance reports.
+- View inventory insights, including rule-based stockout estimates, supplier shelf-life summaries and possible cross-facility redistribution opportunities.
+- Register facilities and submit proof documents for manual verification.
+
+### For patients
+- Search medicine availability at nearby verified facilities.
+- View distance, available quantity, price (when provided), expiry status and directions.
+- Filter results to government facilities and view generic alternatives when available.
+
+## Tech stack
+
+- **Frontend:** React, Vite, Tailwind CSS, Axios, Leaflet / React Leaflet
+- **Backend:** Python, FastAPI, SQLAlchemy
+- **Database:** PostgreSQL (Supabase)
+- **AI:** Anthropic API for facility screening, medicine-name normalization and alert summaries; Puter AI is used by the browser-based invoice image workflow
+- **Deployment:** Vercel (frontend), Render (backend)
+
+## Run locally
+
+### 1. Backend
+
+```bash
+cd backend
+python -m venv .venv
+```
+
+Activate the virtual environment, then install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Create a `.env` file in `backend/` with the required configuration:
+
+```env
+DATABASE_URL=postgresql://...
+SECRET_KEY=replace-with-a-random-secret-at-least-32-characters-long
+ADMIN_SECRET_KEY=replace-with-a-different-random-secret-at-least-32-characters-long
+ANTHROPIC_API_KEY=your-anthropic-api-key
+```
+
+Optional integrations:
+
+```env
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_WHATSAPP_FROM=
+SENDGRID_API_KEY=
+SENDGRID_SENDER_EMAIL=
+```
+
+Start the API:
+
+```bash
+uvicorn main:app --reload
+```
+
+The API runs at `http://localhost:8000`; interactive API documentation is available at `http://localhost:8000/docs`.
+
+### 2. Frontend
+
+In a separate terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+Create `frontend/.env` (or copy `.env.example`) and set the backend URL:
+
+```env
+VITE_API_URL=http://localhost:8000
+```
+
+Start the frontend:
+
+```bash
+npm run dev
+```
+
+## Notes
+
+- Invoice image extraction is AI-assisted in the browser. Extracted details should be checked and corrected before confirming inventory changes.
+- Patient prescription scanning and restock notifications are not currently available.
+- Stockout estimates are simple rule-based estimates, not demand forecasting.
+- Facility proof documents are currently saved on the backend service's local filesystem; use persistent storage when deploying this workflow to an environment with ephemeral filesystems.
+- Keep backend secrets in environment variables. Do not commit real `.env` files or API keys.
