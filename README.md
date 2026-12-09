@@ -8,7 +8,8 @@ Medicine expiry and inventory management for hospitals and pharmacies, with a pa
 
 ### For hospitals and pharmacies
 - Manage medicine batches, quantities, expiry dates and disposal status.
-- Upload invoice files for AI-assisted medicine detail extraction in the browser; review the extracted rows before saving stock changes.
+- Scan distributor invoices with Puter.js AI to extract medicine names, quantities, batch numbers and dates; review and edit the extracted rows before confirming inventory changes.
+- Process incoming invoices to add stock and outgoing invoices to deduct stock from batches, prioritising medicines with earlier expiry dates. Manual stock deduction is also available from the inventory page.
 - Track medicines nearing expiry and receive scheduled email/WhatsApp alerts when the corresponding integrations are configured.
 - Generate PDF compliance reports.
 - View inventory insights, including rule-based stockout estimates, supplier shelf-life summaries and possible cross-facility redistribution opportunities.
@@ -92,7 +93,7 @@ npm run dev
 
 ## Notes
 
-- Invoice extraction is AI-assisted in the browser. Extracted details should be checked and corrected before confirming inventory changes.
+- Invoice extraction uses Puter.js AI in the browser, with AI-assisted medicine-name normalization on the backend. Extracted details should always be checked and corrected before confirming inventory changes.
 - Patient prescription scanning and restock notifications are not currently available.
 - Stockout estimates are simple rule-based estimates, not demand forecasting.
 - Facility proof documents are currently saved on the backend service's local filesystem; use persistent storage when deploying this workflow to an environment with ephemeral filesystems.
