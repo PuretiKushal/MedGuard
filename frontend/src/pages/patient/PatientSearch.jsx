@@ -58,13 +58,61 @@ export default function PatientSearch() {
   const handlePrescScan = async () => {
     if (!prescFile) return;
     setPrescLoading(true);
+    setPrescResult(null);
     try {
-      const fd = new FormData();
-      fd.append("file", prescFile);
-      const res = await scanPrescription(fd, location.lat, location.lng);
+      if (!window.puter?.ai?.chat) {
+        throw new Error("Prescription scanning is unavailable. Please refresh and try again.");
+      }
+
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Could not read the selected image."));
+        reader.readAsDataURL(prescFile);
+      });
+
+      const prompt = `Read this prescription image and identify the medicine names only.
+Return ONLY a valid JSON array of strings, for example: ["Dolo 650", "Cetirizine 10mg"].
+Do not include dosage instructions, patient details, doctor details, dates, or other text.
+Do not guess illegible medicine names. If no medicine can be identified, return [].
+`;
+
+      let aiResponse;
+      try {
+        aiResponse = await window.puter.ai.chat(prompt, dataUrl, { model: "gpt-4o-mini" });
+      } catch {
+        aiResponse = await window.puter.ai.chat(prompt, dataUrl, { model: "claude-sonnet-4-6" });
+      }
+
+      let rawOutput = typeof aiResponse === "string"
+        ? aiResponse
+        : (aiResponse?.message?.content?.[0]?.text || aiResponse?.text || "");
+      rawOutput = rawOutput.trim()
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/i, "");
+
+      const start = rawOutput.indexOf("[");
+      const end = rawOutput.lastIndexOf("]");
+      if (start === -1 || end < start) {
+        throw new Error("The prescription could not be read. Try a clearer image.");
+      }
+
+      const parsed = JSON.parse(rawOutput.slice(start, end + 1));
+      if (!Array.isArray(parsed)) {
+        throw new Error("The AI returned an invalid result. Please try again.");
+      }
+
+      const medicineNames = parsed
+        .map((item) => typeof item === "string" ? item : item?.name)
+        .filter((name) => typeof name === "string" && name.trim())
+        .map((name) => name.trim())
+        .slice(0, 10);
+
+      const res = await scanPrescription(JSON.stringify(medicineNames), location.lat, location.lng);
       setPrescResult(res.data);
-    } catch {
-      setPrescResult({ error: true });
+    } catch (err) {
+      setPrescResult({ error: true, message: err.message || "Prescription scanning failed. Please try again." });
     } finally {
       setPrescLoading(false);
     }
@@ -120,11 +168,30 @@ export default function PatientSearch() {
             ) : (
               <div><div className="text-3xl mb-2 text-ink-faded">📄</div><div className="text-ink text-sm font-medium">Upload typed/printed prescription</div><div className="text-ink-faded text-xs mt-1">JPG or PNG</div></div>
             )}
-            <input ref={prescRef} type="file" accept=".jpg,.jpeg,.png" className="hidden" onChange={(e) => { if (e.target.files[0]) setPrescFile(e.target.files[0]); }} />
+            <input ref={prescRef} type="file" accept=".jpg,.jpeg,.png" className="hidden" onChange={(e) => {
+              const selected = e.target.files[0];
+              if (selected) {
+                if (!["image/jpeg", "image/png"].includes(selected.type)) {
+                  setPrescResult({ error: true, message: "Please upload a JPG or PNG image." });
+                  setPrescFile(null);
+                } else if (selected.size > 10 * 1024 * 1024) {
+                  setPrescResult({ error: true, message: "Image must be smaller than 10 MB." });
+                  setPrescFile(null);
+                } else {
+                  setPrescFile(selected);
+                  setPrescResult(null);
+                }
+              }
+            }} />
           </div>
           <button onClick={handlePrescScan} disabled={!prescFile || prescLoading} className="btn-fill w-full mt-4 justify-center">
             {prescLoading ? "Scanning..." : "Scan & find medicines"}
           </button>
+          {prescResult?.error && (
+            <div className="mt-4 text-xs text-red bg-red-light border border-red/20 rounded-lg px-3 py-2">
+              {prescResult.message}
+            </div>
+          )}
           {prescResult && !prescResult.error && (
             <div className="mt-4 border border-line rounded-xl p-4">
               <div className="label mb-2">Detected medicines</div>
