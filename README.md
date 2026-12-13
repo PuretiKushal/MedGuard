@@ -16,7 +16,7 @@ Medicine expiry and inventory management for hospitals and pharmacies, with a pa
 - Register facilities and submit proof documents for manual verification.
 
 ### For patients
-- Search medicine availability at nearby verified facilities.
+- Scan typed/printed prescription images (JPG/PNG) with Puter AI to extract medicine names, then search availability at nearby verified facilities.
 - View distance, available quantity, price (when provided), expiry status and directions.
 - Filter results to government facilities and view generic alternatives when available.
 
@@ -93,8 +93,9 @@ npm run dev
 
 ## Notes
 
-- Invoice extraction uses Puter.js AI in the browser, with AI-assisted medicine-name normalization on the backend. Extracted details should always be checked and corrected before confirming inventory changes.
-- Patient prescription scanning and restock notifications are not currently available.
+- Invoice and prescription image extraction use Puter.js AI in the browser. Invoice details must be checked and corrected before confirming inventory changes; prescription medicine names must be checked against the original prescription.
+- Prescription scanning is AI-assisted and may misread medicine names; users must verify every detected name against the original prescription and consult a qualified professional before acting on it. Scanning does not recommend doses or substitute medicines.
+- Restock notifications are not currently available.
 - Stockout estimates are simple rule-based estimates, not demand forecasting.
 - Facility proof documents are currently saved on the backend service's local filesystem; use persistent storage when deploying this workflow to an environment with ephemeral filesystems.
 - Never put private API keys or server secrets in frontend environment variables: `VITE_*` values are exposed in browser builds.
