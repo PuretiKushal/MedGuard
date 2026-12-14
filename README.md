@@ -1,160 +1,88 @@
-# MedGuard
+# MedGuard – Medicine Inventory & Availability Platform
 
-Medicine inventory and expiry management for hospitals and pharmacies, with a patient-facing medicine availability search for Visakhapatnam.
+**Simplifying medicine inventory management and helping patients find medicines across healthcare facilities.**
 
-**Live application:** https://med-guard-platform.vercel.app  
-**Backend API:** https://medguard-backend-43jo.onrender.com  
-**API documentation:** https://medguard-backend-43jo.onrender.com/docs
+<p align="center">
+  <a href="https://med-guard-platform.vercel.app/">
+    <img src="https://img.shields.io/badge/Live%20Demo-Visit%20MedGuard-2ea44f?style=for-the-badge" alt="Live Demo"/>
+  </a>
+</p>
 
-## Overview
+## About the Project
 
-MedGuard brings facility inventory management and patient medicine discovery into one platform. Facilities can track medicine batches and expiry dates, process invoices, and monitor stock risks. Patients can search the inventory recorded by verified facilities or extract medicine names from a prescription image before searching.
+MedGuard is a web-based platform that brings medicine inventory management and patient-facing medicine discovery together.
 
-> Availability and quantities shown to patients come from the inventory recorded in MedGuard. They are not a live feed from external pharmacy billing systems, so users should confirm availability with the facility before travelling.
+Healthcare facilities can manage medicine stock, monitor batch expiry dates, process invoices, and review inventory risks. Patients can search for medicines across verified facilities in Visakhapatnam or scan a prescription image to extract medicine names and search for them.
 
-## Features
+The platform aims to make inventory tracking more organized for facilities while making medicine availability information easier for patients to access.
 
-### Facility dashboard
+## Key Features
 
-- Maintain medicine inventory with batch numbers, quantities, supplier details, manufacturing dates and expiry dates.
-- Track expiry status using configurable categories: safe, warning, critical and expired.
-- Upload invoice images and use browser-based AI extraction to identify medicine details.
-- Review and edit extracted invoice rows before confirming them.
-- Process incoming invoices to add stock and outgoing invoices to deduct stock, with outgoing deductions prioritising earlier-expiring batches.
-- View expiry alerts, inventory statistics and PDF compliance reports.
-- Review stockout estimates, supplier shelf-life summaries and potential cross-facility redistribution opportunities.
-- Register facilities and submit proof documents for verification.
+### 1. Medicine Inventory Management
+- Maintain medicine records with batch numbers, quantities, supplier details, manufacturing dates, and expiry dates.
+- Track medicine stock and monitor expiry status.
+- View inventory statistics and medicine-level details.
 
-### Patient medicine search
+### 2. Invoice Processing
+- Upload invoice images and use AI-assisted extraction to identify medicine details.
+- Review and edit extracted invoice entries before confirmation.
+- Process incoming invoices to add stock and outgoing invoices to deduct stock.
+- Prioritize earlier-expiring batches during outgoing stock deductions.
 
+### 3. Expiry & Inventory Monitoring
+- Categorize medicines by expiry status: safe, warning, critical, and expired.
+- View expiry alerts and inventory reports.
+- Review stockout estimates, supplier shelf-life summaries, and potential cross-facility redistribution opportunities.
+
+### 4. Patient Medicine Search
 - Search medicine availability across verified facilities in Visakhapatnam.
-- Use browser-based AI to extract medicine names from JPG/PNG prescription images.
-- Review the detected medicine names and search for each medicine.
-- View listed quantity, price (when available), expiry information, facility details and distance.
-- Filter results to government facilities and view generic alternatives when available.
+- View listed quantity, price (when available), facility details, expiry information, and distance.
+- Filter results to government facilities and explore generic alternatives when available.
 - Open directions to a facility.
 
-Prescription scanning identifies medicine names only. It does not interpret dosage instructions, recommend treatment or replace advice from a qualified healthcare professional. Always verify extracted names against the original prescription.
+### 5. Prescription Scanning
+- Upload JPG/PNG prescription images.
+- Use browser-based AI to extract medicine names.
+- Review detected names and search for medicines individually.
 
-## Technology
+Prescription scanning extracts medicine names only. It does not interpret dosage instructions or recommend treatment. Always verify extracted names against the original prescription.
 
-| Layer | Technologies |
+### 6. Facility Verification & Reports
+- Register healthcare facilities and submit proof documents for verification.
+- Generate PDF compliance reports.
+- Review inventory and expiry-related information through the facility dashboard.
+
+## How It Works
+
+1. Facilities maintain their medicine inventory and batch details on MedGuard.
+2. Invoice images can be processed to extract medicine information for review.
+3. Inventory records are updated after invoice confirmation.
+4. Expiry monitoring helps facilities identify medicines that need attention.
+5. Patients search the recorded inventory by medicine name or scan a prescription to identify medicines.
+6. Patients can review matching facility listings and get directions.
+
+## Tech Stack
+
+| Category | Technologies |
 |---|---|
 | Frontend | React, Vite, Tailwind CSS, Axios |
-| Maps and location | Leaflet, React Leaflet, browser geolocation |
+| Maps & Location | Leaflet, React Leaflet, OpenStreetMap, browser geolocation |
 | Backend | Python, FastAPI, SQLAlchemy |
-| Database | PostgreSQL on Supabase |
+| Database | PostgreSQL, Supabase |
 | AI | Puter.js AI for browser-based invoice and prescription extraction; Anthropic API for selected backend-assisted tasks |
-| Notifications | APScheduler, SendGrid and Twilio integrations |
+| Notifications | APScheduler, SendGrid, Twilio integrations |
 | Deployment | Vercel (frontend), Render (backend) |
 
-## Local setup
+## Important Notes
 
-### Prerequisites
+- Patient-facing availability and quantities are based on inventory recorded in MedGuard; they are not a live feed from external pharmacy billing systems. Confirm availability with the facility before travelling.
+- AI extraction may misread unclear images or handwriting. Review extracted invoice details before confirming stock changes and verify prescription medicine names against the original image.
+- Stockout estimates are rule-based estimates, not predictive demand forecasts.
+- Restock notifications are currently disabled.
 
-- Python 3.10+
-- Node.js and npm
-- A PostgreSQL database
-- API credentials for the optional AI and notification integrations you intend to use
+## Project
 
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/PuretiKushal/MedGuard.git
-cd MedGuard
-```
-
-### 2. Configure and run the backend
-
-```bash
-cd backend
-python -m venv .venv
-```
-
-Activate the virtual environment.
-
-**Windows (PowerShell):**
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux:**
-
-```bash
-source .venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Create a `.env` file inside `backend/`:
-
-```env
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DATABASE
-SECRET_KEY=replace-with-a-long-random-secret
-ADMIN_SECRET_KEY=replace-with-a-separate-random-secret
-ANTHROPIC_API_KEY=your-anthropic-api-key
-```
-
-Optional notification configuration:
-
-```env
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_WHATSAPP_FROM=
-SENDGRID_API_KEY=
-SENDGRID_SENDER_EMAIL=
-```
-
-Start the API:
-
-```bash
-uvicorn main:app --reload
-```
-
-The backend runs at `http://localhost:8000`. Interactive API documentation is available at `http://localhost:8000/docs`.
-
-### 3. Configure and run the frontend
-
-Open a second terminal:
-
-```bash
-cd frontend
-npm install
-```
-
-Create `.env` inside `frontend/`:
-
-```env
-VITE_API_URL=http://localhost:8000
-```
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Vite will print the local frontend URL in the terminal (usually `http://localhost:5173`).
-
-## Scheduled alerts
-
-The backend schedules a daily expiry check at 08:00. It updates expiry statuses and can send email and WhatsApp alerts when the corresponding SendGrid/Twilio credentials and facility contact details are configured. Restock notifications are currently disabled.
-
-## Important notes and limitations
-
-- AI extraction can misread unclear images or handwriting. Review all extracted invoice fields before confirming stock changes, and verify prescription medicine names against the original image.
-- Patient search uses MedGuard's recorded facility inventory. Stock may change after it is entered, so confirm with the facility before relying on a result.
-- Restock notifications are disabled until phone-number ownership verification is implemented.
-- Stockout estimates are rule-based estimates, not predictive demand forecasting.
-- Facility proof documents are currently stored on the backend service's local filesystem. A persistent storage solution is needed for reliable file retention across deployments on ephemeral filesystems.
-- Puter.js is loaded in the browser for AI extraction. Anthropic-backed features require `ANTHROPIC_API_KEY`.
-- Never place private API keys or server secrets in frontend environment variables. Vite exposes variables prefixed with `VITE_` in the browser build.
-
-## Repository
-
-https://github.com/PuretiKushal/MedGuard
+**Live Application:** https://med-guard-platform.vercel.app/  
+**Backend API:** https://medguard-backend-43jo.onrender.com  
+**API Documentation:** https://medguard-backend-43jo.onrender.com/docs  
+**GitHub Repository:** https://github.com/PuretiKushal/MedGuard
